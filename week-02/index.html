@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>바다 방탈출 용어 퀴즈</title>
+<style>
+:root{
+  --deep:#031a2e; --mid:#07456b; --light:#1fa2c9; --foam:#e6fbff;
+  --coral:#ff7f6e; --sand:#f3d9a4; --ok:#2ee59d; --bad:#ff6b6b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+  color:var(--foam);
+  background:linear-gradient(180deg,#0a6a96 0%,#07456b 35%,#031a2e 100%) fixed;
+  overflow-x:hidden;
+}
+button{font:inherit;color:inherit;cursor:pointer}
+.bubbles{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.bubbles i{position:absolute;bottom:-40px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);animation:rise linear infinite}
+@keyframes rise{to{transform:translateY(-110vh) translateX(20px);opacity:.1}}
+.wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:1.6rem;margin:8px 0;text-align:center;text-shadow:0 2px 8px #0008}
+.sub{text-align:center;opacity:.85;margin-bottom:16px}
+.hidden{display:none!important}
+
+/* 시작 화면 */
+.parts{display:grid;gap:12px}
+.part{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.3);border-radius:16px;padding:16px;text-align:left;transition:.2s}
+.part:hover,.part:focus-visible{background:rgba(255,255,255,.2);transform:translateY(-2px);outline:none}
+.part b{font-size:1.15rem}.part span{display:block;opacity:.85;margin-top:4px}
+
+/* 상단 자물쇠 */
+.hud{background:rgba(0,0,0,.35);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.hud-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:.95rem}
+.lock{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;justify-content:center}
+.slot{width:26px;height:34px;border-radius:6px;background:#0b2a40;border:2px solid #6b8ca0;display:grid;place-items:center;font-weight:700;font-size:1.05rem;color:#6b8ca0;transition:.4s}
+.slot.on{background:var(--sand);border-color:#fff;color:#4a2f00;transform:rotateX(360deg);box-shadow:0 0 10px #f3d9a4aa}
+
+/* 3D 방 */
+.viewport{position:relative;height:430px;overflow:hidden;border-radius:16px;border:2px solid rgba(255,255,255,.25);background:#021423}
+.stage{position:absolute;left:50%;top:50%;width:640px;height:400px;margin:-200px 0 0 -320px;perspective:700px;transform-origin:center}
+.room{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,.7,.2,1)}
+.face{position:absolute;left:50%;top:50%;backface-visibility:hidden}
+.wall{width:640px;height:380px;margin:-190px 0 0 -320px;
+  background:linear-gradient(180deg,#0e6d99,#0a4d73 70%,#073a58);
+  box-shadow:inset 0 0 80px #0007;display:flex;flex-wrap:wrap;gap:14px;align-content:center;justify-content:center;padding:18px 40px}
+.wall::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(100deg,transparent 0 40px,#ffffff0d 40px 44px);pointer-events:none}
+.wall .tag{position:absolute;top:8px;left:12px;font-size:.8rem;opacity:.6}
+.floor{width:640px;height:640px;margin:-320px 0 0 -320px;background:radial-gradient(circle,#e8cf98,#b99a5e);transform:rotateX(90deg) translateZ(-190px);opacity:.95}
+.ceil{width:640px;height:640px;margin:-320px 0 0 -320px;background:linear-gradient(#0a5d86,#1fa2c9);transform:rotateX(-90deg) translateZ(-190px)}
+.w0{transform:rotateY(0deg) translateZ(-320px)}
+.w1{transform:rotateY(90deg) translateZ(-320px)}
+.w2{transform:rotateY(180deg) translateZ(-320px)}
+.w3{transform:rotateY(270deg) translateZ(-320px)}
+
+/* 벽 위 수납함 층: 앞 벽 한 장(439x261)과 같은 자리에 겹쳐 그림 */
+.items{position:absolute;left:50%;top:50%;width:439px;height:261px;margin:-130px 0 0 -219px;z-index:4;display:flex;justify-content:space-around;align-items:center;gap:4px;padding:4px;pointer-events:none;transition:opacity .25s}
+.items.fade{opacity:0}
+.items.stat{z-index:auto;transform:scale(1.458);transition:none}
+.items.stat *{pointer-events:none!important}
+.items.stat .item{animation:none}
+.wall.cur .stat{visibility:hidden}
+.items.fade *{pointer-events:none!important}
+.items .item{width:58px;height:58px;font-size:1.8rem;border-radius:14px;pointer-events:auto;position:relative;z-index:1}
+.items .item small{font-size:.6rem}
+.items .item .mark{font-size:1rem;top:-6px;right:-6px}
+.items .door{width:92px;height:172px;margin:0;pointer-events:auto;cursor:pointer}
+.items .door .padlock{font-size:1.5rem}
+.item:hover:not(:disabled){transform:translateY(-8px) scale(1.08)}
+.cab,.locker{position:relative;perspective:520px;pointer-events:none}
+.inside{position:relative;z-index:1}
+.cdoor{position:absolute;z-index:3;border:0;cursor:pointer;pointer-events:auto;transition:transform .8s,opacity .8s;display:grid;place-items:center;font-size:.78rem;font-weight:700;color:#fff;text-shadow:0 1px 3px #000}
+.cdoor::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:gold;top:50%}
+.open .cdoor{pointer-events:none}
+/* 선반장 (앞 벽): 나무 선반 + 왼쪽에 경첩 달린 문 */
+.k-shelf{background:#4a2f14;border:5px solid #2f1c0a;border-radius:8px;padding:3px;box-shadow:0 8px 18px #0009}
+.k-shelf .tier{display:flex;gap:6px;justify-content:center;align-items:flex-end;min-width:136px;min-height:74px;padding:5px 6px 0;background:linear-gradient(#0006,#0003);border-bottom:8px solid #a8723a}
+.k-shelf .tier+.tier{margin-top:3px}
+.k-shelf .hl{inset:0;background:linear-gradient(90deg,#8a5a2b,#a8723a);border:3px solid #2f1c0a;border-radius:6px;transform-origin:left center}
+.k-shelf .hl::after{right:8px}
+.k-shelf.open .hl{transform:rotateY(-115deg)}
+/* 서랍장 (오른쪽 벽): 앞판이 아래로 열림 */
+.k-chest{background:#6b4423;border:6px solid #2a1808;border-radius:10px;padding:4px;box-shadow:0 8px 18px #0009}
+.k-chest .tier{display:flex;gap:10px;justify-content:center;align-items:flex-end;min-width:210px;min-height:74px;padding:5px 8px 0;background:linear-gradient(#0007,#0004);border-bottom:8px solid #b57d43}
+.k-chest .tier+.tier{margin-top:3px}
+.k-chest .slide{inset:0;background:repeating-linear-gradient(0deg,#9a6a38 0 26px,#7d5228 26px 30px);border:3px solid #2a1808;border-radius:8px;transform-origin:bottom}
+.k-chest .slide::after{left:50%;top:14px}
+.k-chest.open .slide{transform:translateY(104%) rotateX(70deg);opacity:.0}
+/* 유리 진열장 (뒷 벽): 두 짝 유리문 */
+.k-glass{background:#082b44aa;border:5px solid #9fe8ffcc;border-radius:12px 12px 4px 4px;padding:3px;box-shadow:0 0 18px #7fe0ff66}
+.k-glass .tier{display:flex;justify-content:center;align-items:flex-end;min-width:78px;min-height:70px;padding:3px 4px 0;border-bottom:6px solid #cfeaf5}
+.k-glass .gl,.k-glass .gr{top:0;bottom:0;width:50%;background:linear-gradient(135deg,#bff4ff88,#5ec6e855);border:2px solid #fff9}
+.k-glass .gl{left:0;transform-origin:left center}.k-glass .gr{right:0;transform-origin:right center}
+.k-glass .gl::after{right:4px}.k-glass .gr::after{left:4px}
+.k-glass.open .gl{transform:rotateY(-115deg)}.k-glass.open .gr{transform:rotateY(115deg)}
+/* 사물함 (왼쪽 벽): 칸마다 문 */
+.locker{width:70px;height:156px;background:#27323b;border:4px solid #151c22;border-radius:6px;box-shadow:0 8px 16px #0009;display:flex;align-items:flex-end;justify-content:center}
+.locker .inside{padding-bottom:10px}
+.locker em{position:absolute;top:3px;left:0;right:0;text-align:center;font-style:normal;font-size:.7rem;color:#9fb4c2;z-index:2}
+.locker .lk{inset:0;background:linear-gradient(90deg,#5d7585,#8aa3b3);border:2px solid #151c22;transform-origin:right center}
+.locker .lk::after{left:8px}
+.locker.open .lk{transform:rotateY(115deg)}
+.toast{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:6;background:#000c;border:2px solid #9fe8ff;border-radius:12px;padding:8px 14px;font-size:.9rem;max-width:90%;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s}
+.toast.show{opacity:1}
+.item{position:relative;width:76px;height:76px;border-radius:18px;border:2px solid rgba(255,255,255,.5);
+  background:radial-gradient(circle at 30% 25%,#ffffff55,#ffffff14);font-size:2.4rem;display:grid;place-items:center;
+  transition:.2s;animation:bob 3s ease-in-out infinite;z-index:1}
+.item:nth-child(2n){animation-delay:-1s}.item:nth-child(3n){animation-delay:-2s}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.item:hover:not(:disabled),.item:focus-visible{background:#ffffff40;box-shadow:0 0 18px #9ff;outline:none}
+.item small{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:.7rem;background:#0008;border-radius:0 0 14px 14px;padding:1px 0}
+.item .mark{position:absolute;top:-8px;right:-8px;font-size:1.3rem}
+.item:disabled{cursor:default;animation:none;opacity:.55}
+.item.right{border-color:var(--ok)}.item.wrong{border-color:var(--bad)}
+
+.door{position:relative;width:130px;height:210px;perspective:500px;z-index:1;margin-right:6px}
+.door .frame{position:absolute;inset:0;border:6px solid #5a3b1a;border-radius:60px 60px 0 0;background:#fff7d6;box-shadow:0 0 0 0 #fff;overflow:hidden}
+.door.open .frame{background:radial-gradient(circle,#fff,#9ef0ff);box-shadow:0 0 40px 10px #bff}
+.door .panel{position:absolute;top:0;bottom:0;width:50%;background:linear-gradient(90deg,#8a5a2b,#a8723a);border:2px solid #5a3b1a;transition:transform 1.2s}
+.door .l{left:0;transform-origin:left;border-radius:54px 0 0 0}.door .r{right:0;transform-origin:right;border-radius:0 54px 0 0}
+.door.open .l{transform:rotateY(-110deg)}.door.open .r{transform:rotateY(110deg)}
+.door .knob{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:gold}
+.door .l .knob{right:6px}.door .r .knob{left:6px}
+.door .padlock{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);font-size:1.8rem;z-index:3;transition:.5s}
+.door.open .padlock{opacity:0;transform:translate(-50%,-90%) scale(1.5)}
+
+.nav{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:44px;height:64px;border-radius:12px;border:2px solid #fff8;background:#0007;font-size:1.4rem}
+.nav.l{left:6px}.nav.r{right:6px}
+.dots{position:absolute;bottom:8px;left:0;right:0;text-align:center;z-index:5;font-size:.85rem}
+.dots span{display:inline-block;margin:0 3px;padding:2px 8px;border-radius:10px;background:#0006}
+.dots span.cur{background:var(--light);color:#00263a;font-weight:700}
+.hint{text-align:center;font-size:.85rem;opacity:.8;margin:8px 0}
+
+/* 문제 창 */
+.modal{position:fixed;inset:0;background:#000b;z-index:50;display:flex;align-items:center;justify-content:center;padding:12px}
+.card{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:linear-gradient(180deg,#0d4e75,#06293f);border:2px solid #9fe8ff;border-radius:18px;padding:18px;box-shadow:0 10px 40px #000a}
+.meta{font-size:.85rem;opacity:.9;margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap}
+.meta span{background:#ffffff22;border-radius:10px;padding:2px 10px}
+.q{font-size:1.1rem;line-height:1.55;margin:6px 0 14px;font-weight:700}
+.choices{display:grid;gap:8px}
+.choice{background:#ffffff1c;border:2px solid #ffffff55;border-radius:12px;padding:11px 12px;text-align:left;font-size:1rem}
+.choice:hover:not(:disabled),.choice:focus-visible{background:#ffffff38;outline:none}
+.choice.sel{background:var(--light);color:#00263a;border-color:#fff}
+.ox{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ox .choice{text-align:center;font-size:2.4rem;font-weight:800;padding:14px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.row .lab{flex:1 1 150px}
+.mini{min-width:42px;padding:8px 10px;border-radius:10px;border:2px solid #ffffff55;background:#ffffff1c}
+.mini.sel{background:var(--light);color:#00263a;border-color:#fff}
+.descs{background:#0004;border-radius:10px;padding:8px 12px;margin:6px 0 10px;line-height:1.7;font-size:.95rem}
+.seq{min-height:42px;background:#0004;border-radius:10px;padding:8px 12px;margin:10px 0;font-size:1.05rem}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{padding:10px 18px;border-radius:12px;border:2px solid #fff;background:var(--light);color:#00263a;font-weight:800}
+.btn.ghost{background:transparent;color:var(--foam);border-color:#fff8}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.fb{margin-top:14px;border-radius:12px;padding:12px;line-height:1.6}
+.fb.ok{background:#0d6b4b;border:2px solid var(--ok)}.fb.no{background:#6b2a2a;border:2px solid var(--bad)}
+.fb b{font-size:1.1rem}
+.score{font-size:3rem;text-align:center;font-weight:800;margin:6px 0}
+.center{text-align:center}
+.choice.correct{background:#0d6b4b;border-color:var(--ok)}.choice.mine-bad{background:#6b2a2a;border-color:var(--bad)}
+@media (max-width:520px){.viewport{height:360px}h1{font-size:1.3rem}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bubbles" id="bubbles" aria-hidden="true"></div>
+<div class="wrap">
+  <h1>🌊 바다 방탈출 용어 퀴즈 🐚</h1>
+
+  <section id="start">
+    <p class="sub">Part 를 골라 바닷속 방에 들어가세요. 물건을 눌러 문제를 풀고, 자물쇠 숫자를 모두 열면 문이 열려요!</p>
+    <div class="parts" id="partList"></div>
+  </section>
+
+  <section id="game" class="hidden">
+    <div class="hud">
+      <div class="hud-top">
+        <b id="partName"></b>
+        <span id="progress"></span>
+        <button class="btn ghost" id="backBtn" style="padding:4px 12px">Part 고르기</button>
+      </div>
+      <div class="lock" id="lock" aria-label="자물쇠"></div>
+    </div>
+    <div class="viewport" id="viewport">
+      <div class="stage" id="stage">
+        <div class="room" id="room">
+          <div class="face ceil"></div>
+          <div class="face floor"></div>
+          <div class="face wall w0" id="w0"></div>
+          <div class="face wall w1" id="w1"></div>
+          <div class="face wall w2" id="w2"></div>
+          <div class="face wall w3" id="w3"></div>
+        </div>
+        <div class="items" id="items"></div>
+      </div>
+      <div class="toast" id="toast" role="status"></div>
+      <button class="nav l" id="prev" aria-label="왼쪽 벽 보기">◀</button>
+      <button class="nav r" id="next" aria-label="오른쪽 벽 보기">▶</button>
+      <div class="dots" id="dots"></div>
+    </div>
+    <p class="hint">◀ ▶ 버튼이나 키보드 ← → 로 방을 돌려 보세요. 물건을 누르면 문제가 나와요.</p>
+    <div class="center"><button class="btn" id="nextQ">▶ 다음 문제 풀기 (1번부터 순서대로)</button></div>
+  </section>
+</div>
+
+<div class="modal hidden" id="modal"><div class="card" id="card" role="dialog" aria-modal="true"></div></div>
+
+<script>
+// ===== 문제 데이터 (정답·해설은 준 목록 그대로) =====
+var TYPE = {mc:'4지선다', ox:'OX', blank:'빈칸', order:'순서', match:'짝 맞히기', sit:'상황', fix:'부탁 고치기'};
+var STAR = {1:'★ 쉬움', 2:'★★ 보통', 3:'★★★ 어려움'};
+var PARTS = [
+ {name:'Part 1 · Git · GitHub · Pages', from:1, to:18},
+ {name:'Part 2 · AI 를 이해하는 말', from:19, to:36},
+ {name:'Part 3 · 찾아서 고치는 부탁', from:37, to:50}
+];
+var Q = [
+{n:1,t:'mc',d:1,q:'고칠 때마다 저장 지점을 찍어 두는, 파일의 세이브 포인트 같은 프로그램은?',c:['Python','Orca','Git','Node.js'],a:2,e:'Git 은 저장 지점을 찍어 두고, 망가지면 잘 되던 지점으로 돌아가게 해 줍니다.'},
+{n:2,t:'blank',d:1,q:'Git 이 지켜보는 폴더를 (    )(이)라고 합니다.',c:['저장소','휴지통','바탕화면','토큰'],a:0,e:'저장소는 영어로 repository, 줄여서 repo 라고 합니다.'},
+{n:3,t:'ox',d:2,q:'저장소 안에 숨어 있는 .git 폴더가 Git 의 기록장이다.',a:'O',e:'저장 지점(커밋)이 모두 .git 폴더 안에 기록됩니다.'},
+{n:4,t:'mc',d:1,q:'바뀐 것을 묶어 저장 지점 하나로 남기는 일은?',c:['클론','풀','푸시','커밋'],a:3,e:'"커밋해 줘" 하면 쌓인 변경을 묶어 기록장에 점 하나로 남깁니다.'},
+{n:5,t:'mc',d:2,q:'커밋 메시지(이름표)로 가장 좋은 것은?',c:['ㅇㅇ','점수 표시 추가','1','수정'],a:1,e:'무엇을 바꿨는지 한 줄로 적어야 나중에 이름표만 보고 그때를 찾습니다.'},
+{n:6,t:'ox',d:2,q:'Ctrl+S 로 저장만 해 두어도 예전 모습으로 돌아갈 수 있는 점이 생긴다.',a:'X',e:'저장은 지금 모습으로 덮어쓰기, 돌아갈 점은 커밋해야 남습니다.'},
+{n:7,t:'mc',d:2,q:'두 커밋을 비교했을 때 빨간색 − 줄은 무엇일까?',c:['들어온 줄','빠진 줄','그대로인 줄','오류가 난 줄'],a:1,e:'빨강 − 는 빠진 줄, 초록 + 는 들어온 줄입니다.'},
+{n:8,t:'blank',d:2,q:'두 커밋의 차이, 즉 바뀐 줄을 영어로 (    )(이)라고 합니다.',c:['push','token','repo','diff'],a:3,e:'diff 는 차이(difference)를 줄인 말입니다.'},
+{n:9,t:'match',d:2,q:'용어와 설명을 짝 지어 봅니다.',terms:['로컬','원격','Git','GitHub'],descs:['인터넷에 있는 저장소','내 컴퓨터에 있는 저장소','저장소를 인터넷에 보관해 주는 사이트','내 컴퓨터에서 바뀐 것을 커밋으로 기록하는 프로그램'],a:['나','가','라','다'],e:'Git 은 프로그램, GitHub 는 보관소입니다. 같은 저장소가 로컬과 원격 두 곳에 있습니다.'},
+{n:10,t:'mc',d:1,q:'내 컴퓨터의 커밋을 GitHub 로 올려 보내는 일은?',c:['푸시','새로 고침','풀','커밋'],a:0,e:'푸시는 파일 하나가 아니라 저장 지점 묶음을 올립니다.'},
+{n:11,t:'ox',d:2,q:'커밋을 하나도 하지 않았어도 푸시하면 바뀐 파일이 GitHub 로 올라간다.',a:'X',e:'푸시는 커밋을 올리는 일이라, 커밋이 없으면 올릴 것도 없습니다.'},
+{n:12,t:'mc',d:2,q:'GitHub 에 있는 저장소를 내 컴퓨터로 처음 통째로 받아 오는 일은?',c:['풀','푸시','클론','커밋'],a:2,e:'처음 한 번은 클론, 이미 있으면 풀로 새 커밋만 받습니다.'},
+{n:13,t:'sit',d:3,q:'집 컴퓨터에 이미 저장소가 있다. 학원에서 올린 새 커밋만 받아 오고 싶을 때 하는 부탁은?',c:['"다시 푸시해 줘"','"저장소를 클론해 줘"','"GitHub 의 새 커밋을 풀 해 줘"','"지금 상태를 커밋해 줘"'],a:2,e:'이미 저장소가 있으면 통째로 받지 않고 풀로 새 커밋만 받습니다.'},
+{n:14,t:'mc',d:1,q:'저장소의 HTML 을 인터넷 주소로 누구나 볼 수 있게 해 주는 무료 전시장은?',c:['GitHub Pages','커밋','컨텍스트','토큰'],a:0,e:'GitHub Pages 는 저장소의 HTML 을 인터넷 주소로 보여 줍니다.'},
+{n:15,t:'blank',d:3,q:'주소 my-id.github.io/QUEST-TRACK-2/week-02/ 에서 QUEST-TRACK-2 는 (    ) 이름입니다.',c:['GitHub 아이디','폴더','모델','저장소'],a:3,e:'my-id 는 GitHub 아이디, QUEST-TRACK-2 는 저장소, week-02 는 폴더입니다.'},
+{n:16,t:'order',d:3,q:'고친 게임을 친구가 주소로 보기까지, 일어나는 순서대로 놓아 봅니다.',items:['파일 고치기','푸시','커밋','1~2분 뒤 Pages 반영'],a:['A','C','B','D'],e:'고치고, 커밋해서 남기고, 푸시로 올리면 Pages 가 1~2분 뒤 새 모습을 보여 줍니다.'},
+{n:17,t:'ox',d:2,q:'푸시하자마자 새로 고침했는데 옛 모습이 보이면 페이지가 망가진 것이다.',a:'X',e:'Pages 가 페이지를 다시 만드는 1~2분 동안은 옛 모습이 보입니다. 기다렸다가 F5 를 누릅니다.'},
+{n:18,t:'mc',d:3,q:'친구가 내 컴퓨터 안 파일 주소(file:///C:/...)를 입력해도 게임이 열리지 않는 까닭은?',c:['커밋 메시지가 짧아서','친구 컴퓨터에는 그 파일이 없어서','인터넷이 느려서','파일 이름이 영어라서'],a:1,e:'그래서 늘 켜져 있는 서버에 두고, 누구나 인터넷 주소로 찾아오게 합니다.'},
+
+{n:19,t:'mc',d:1,q:'LLM 은 무엇의 줄임말일까?',c:['Large Language Model','Long Line Maker','Local Link Manager','Light Learning Machine'],a:0,e:'엄청 많은 글을 읽고(Large) 사람의 말을 다루는(Language) 프로그램(Model)입니다.'},
+{n:20,t:'ox',d:2,q:'AI 는 검색처럼 이미 있는 글을 찾아 그대로 보여 준다.',a:'X',e:'AI 는 새 문장을 한 조각씩 이어 씁니다. 그래서 답이 매번 조금씩 다릅니다.'},
+{n:21,t:'blank',d:2,q:'LLM 은 수많은 글에서 (    ) 말을 가리고 맞혀 보는 연습으로 배웁니다.',c:['영어','다음','맨 처음','가장 긴'],a:1,e:'가린 다음 말을 맞혀 보고 정답과 비교하는 연습을 셀 수 없이 반복합니다.'},
+{n:22,t:'order',d:2,q:'AI 가 답을 만드는 순서대로 놓아 봅니다.',items:['그중 그럴듯한 말을 골라 붙인다','지금까지의 글을 본다','다음 말 후보를 떠올린다','답이 끝날 때까지 반복한다'],a:['B','C','A','D'],e:'지금까지 글을 보고 후보를 떠올린 뒤, 그럴듯한 말을 골라 붙이기를 반복합니다.'},
+{n:23,t:'mc',d:1,q:'모르는 것도 그럴듯하게 지어낸 틀린 말을 무엇이라고 할까?',c:['컨텍스트','커밋','클론','할루시네이션'],a:3,e:'LLM 은 모르는 것도 그럴듯하게 이어 쓸 때가 있습니다.'},
+{n:24,t:'sit',d:3,q:'AI 가 "퀴즈를 다 만들었습니다" 라고 했다. 할루시네이션을 막으려면?',c:['결과를 직접 열어 정답을 확인한다','같은 부탁을 열 번 보낸다','바로 /clear 한다','그냥 믿고 친구에게 보낸다'],a:0,e:'다 됐다는 말만 믿지 않고, 결과를 직접 열어 내 눈으로 확인합니다.'},
+{n:25,t:'mc',d:1,q:'AI 가 글을 읽을 때 잘게 나누는 조각의 이름은?',c:['폴더','픽셀','토큰','커밋'],a:2,e:'AI 는 글을 토큰이라는 조각으로 나누고, 다음 말 맞히기도 한 토큰씩 합니다.'},
+{n:26,t:'ox',d:2,q:'글자 수와 토큰(조각) 수는 언제나 똑같다.',a:'X',e:'한글은 1~2글자, 영어는 단어나 단어 조각이 한 토큰이라 글자 수와 다릅니다.'},
+{n:27,t:'mc',d:3,q:'토큰 수와 관계가 없는 것은?',c:['AI 를 쓰는 비용','답하는 데 걸리는 시간','내 GitHub 아이디','AI 가 한 번에 볼 수 있는 양'],a:2,e:'볼 수 있는 양, 비용, 시간은 모두 토큰으로 셉니다.'},
+{n:28,t:'blank',d:1,q:'AI 가 지금 펼쳐 놓고 보고 있는 책상 전부를 (    )(이)라고 합니다.',c:['컨텍스트','저장소','모델','diff'],a:0,e:'대화, 읽은 파일, CLAUDE.md 가 책상(컨텍스트)에 올라갑니다.'},
+{n:29,t:'mc',d:2,q:'Claude Code 하단 정보줄의 ① 막대가 보여 주는 것은?',c:['커밋 개수','인터넷 속도','지금 쓰는 모델','책상(컨텍스트)이 찬 정도'],a:3,e:'① 막대는 컨텍스트, ② 칸은 모델입니다.'},
+{n:30,t:'ox',d:3,q:'책상이 가득 차면 지난 대화를 지우지 않고 요약본으로 접는다.',a:'O',e:'요약본은 짧아서 세부가 흐려질 수 있습니다.'},
+{n:31,t:'sit',d:2,q:'다른 새 작업을 시작하기 전에 책상을 비우는 명령은?',c:['/quiz','/clear','/push','/save'],a:1,e:'/clear 는 새 작업 전에 책상(컨텍스트)을 비웁니다.'},
+{n:32,t:'mc',d:3,q:'/clear 를 해도 규칙과 목표가 남아 있는 까닭은?',c:['Pages 에 올려 두어서','매번 다시 읽히는 CLAUDE.md 에 적어 두어서','커밋을 해 두어서','토큰이 많아서'],a:1,e:'CLAUDE.md 는 새 대화의 첫 부탁보다 먼저 다시 읽히는 메모입니다.'},
+{n:33,t:'match',d:2,q:'Claude 모델 4형제와 설명을 짝 지어 봅니다.',terms:['Fable','Opus','Sonnet','Haiku'],descs:['빠르고 균형 잡힌 모델','가장 빠르고 가벼운 모델','가장 똑똑하고 가장 비싼 모델','깊게 생각하는 강한 모델(우리 수업)'],a:['다','라','가','나'],e:'똑똑할수록 느리고 비쌉니다. 우리 수업은 Opus 하나를 씁니다.'},
+{n:34,t:'mc',d:1,q:'하단 정보줄 ② 칸에 보이는, 우리 수업에서 쓰는 모델은?',c:['Fable','Opus','Sonnet','Haiku'],a:1,e:'수업에서는 Opus 하나를 씁니다.'},
+{n:35,t:'ox',d:1,q:'Claude 도 LLM 의 하나다.',a:'O',e:'Claude 처럼 엄청 많은 글을 읽고 말을 다루는 AI 를 LLM 이라고 부릅니다.'},
+{n:36,t:'sit',d:2,q:'AI 에게 같은 질문을 다시 했더니 이번엔 다른 이름을 지어 줬다. 왜일까?',c:['인터넷이 끊겨서','커밋을 안 해서','AI 가 고장 나서','다음 말을 매번 새로 골라 이어 쓰기 때문에'],a:3,e:'AI 는 검색처럼 같은 글을 찾지 않고, 매번 새 문장을 한 조각씩 만듭니다.'},
+
+{n:37,t:'mc',d:1,q:'Claude Code 에게 "재생 버튼 색만 초록으로 바꿔 줘" 라고 하면?',c:['그 부분을 찾아 그 부분만 고친다','아무것도 하지 않는다','새 파일을 만든다','파일 전체를 처음부터 다시 쓴다'],a:0,e:'파일을 직접 열어 읽고, 고칠 줄을 찾아 그 줄만 바꿉니다.'},
+{n:38,t:'order',d:2,q:'Claude Code 가 고치는 4단계를 순서대로 놓아 봅니다.',items:['파일 찾아 읽기','그 부분만 수정하기','부탁 이해하기','고칠 곳 정하기'],a:['C','A','D','B'],e:'먼저 읽고, 찾고, 그다음 고칩니다.'},
+{n:39,t:'ox',d:2,q:'파일 전체를 통째로 다시 쓰면 잘 되던 곳까지 바뀔 수 있다.',a:'O',e:'TRACK 1 에서 재생 버튼만 바꾸려다 볼륨 칸이 사라진 것처럼, 통째로 다시 쓰면 다른 곳도 바뀝니다.'},
+{n:40,t:'mc',d:2,q:'그 부분만 고칠 때 좋은 점이 아닌 것은?',c:['잘 되던 곳이 망가지지 않는다','바뀐 줄로 확인할 수 있다','파일이 저절로 Pages 에 올라간다','빠르다'],a:2,e:'Pages 에 올리려면 커밋하고 푸시해야 합니다.'},
+{n:41,t:'sit',d:2,q:'"색 바꿔 줘" 라고만 부탁하면 어떤 일이 생길까?',c:['저절로 커밋된다','파일이 지워진다','색이 들어간 줄이 많아 AI 가 어디인지 헷갈린다','정확히 한 줄만 바로 바뀐다'],a:2,e:'모호하면 후보가 많아집니다. 어디를 바꿀지 말해 줍니다.'},
+{n:42,t:'blank',d:1,q:'또렷한 부탁에는 어디 · 무엇 · (    )이(가) 들어갑니다.',c:['어떻게','언제','누가','왜'],a:0,e:'예: 재생 버튼(어디) 색(무엇)을 초록으로(어떻게).'},
+{n:43,t:'fix',d:2,q:'"색 바꿔 줘" 를 바르게 고친 부탁은?',c:['"전부 다시 만들어 줘"','"아무 색이나 바꿔 줘"','"색 좀 예쁘게 해 줘"','"재생 버튼 색을 초록으로 바꿔 줘"'],a:3,e:'어디(재생 버튼) · 무엇(색) · 어떻게(초록으로)가 모두 들어 있습니다.'},
+{n:44,t:'fix',d:3,q:'"그거 좀 크게 해 줘" 를 바르게 고친 부탁은?',c:['"그거 진짜 크게 해 줘"','"곡 제목 글자 크기를 두 배로 키워 줘"','"다 크게 해 줘"','"처음부터 다시 만들어 줘"'],a:1,e:'"그거" 대신 어디를, "크게" 대신 얼마나를 말합니다.'},
+{n:45,t:'sit',d:3,q:'Claude Code 가 고친 뒤 무엇이 바뀌었는지 확인하려면 어디를 보면 될까?',c:['토큰 수','빨강 · 초록으로 보이는 바뀐 줄','하단 정보줄 ② 칸','내 GitHub 아이디'],a:1,e:'빨강 − 는 빠진 줄, 초록 + 는 들어온 줄입니다.'},
+{n:46,t:'match',d:3,q:'평소에 하는 말과, 용어로 바꾼 부탁을 짝 지어 봅니다.',terms:['이거 남겨 둬','인터넷에 올려','다시 가져와','책상 좀 비워'],descs:['"week-02 를 푸시해 줘"','"GitHub 의 새 커밋을 풀 해 줘"','"week-02 를 커밋해 줘"','/clear 입력하기'],a:['다','가','나','라'],e:'용어로 말하면 AI 가 되묻지 않고 한 번에 알아듣습니다.'},
+{n:47,t:'ox',d:1,q:'부탁 끝에 "나머지는 그대로 둬" 를 붙이면 고칠 곳이 아닌 곳은 건드리지 말라는 뜻이 된다.',a:'O',e:'그 부분만 고치라는 뜻이 더 분명해집니다.'},
+{n:48,t:'blank',d:2,q:'"재생 버튼 색을 초록으로 바꿔 줘" 에서 재생 버튼은 어디 · 무엇 · 어떻게 중 (    )입니다.',c:['무엇','어떻게','언제','어디'],a:3,e:'재생 버튼(어디) 색(무엇)을 초록으로(어떻게).'},
+{n:49,t:'fix',d:2,q:'"글자 좀 바꿔 줘" 를 바르게 고친 부탁은?',c:['"곡 제목을 우주 산책 (라이브) 로 바꿔 줘"','"아무 글자나 바꿔 줘"','"처음부터 다시 써 줘"','"글자 다 바꿔 줘"'],a:0,e:'어디(곡 제목)와 어떻게(무엇으로 바꿀지)를 함께 말합니다.'},
+{n:50,t:'order',d:3,q:'고친 결과를 친구에게 보여 주기까지 순서대로 놓아 봅니다.',items:['바뀐 줄 확인하기','커밋하고 푸시하기','그 부분만 고쳐 달라고 부탁하기','Pages 주소로 열어 보기'],a:['C','A','B','D'],e:'부탁하고, 바뀐 줄을 확인한 뒤, 커밋 · 푸시하면 Pages 주소로 새 모습을 봅니다.'}
+];
+
+// ===== 상태 =====
+var ICONS = ['🐚','🦀','🐙','⚓','🧭','🪸','🐠','🐡','🦑','🐢','🪼','🦈','🐬','🪝','🗺️','🛟','💎','🏺'];
+var WALLS = ['앞 벽','왼쪽 벽','뒷 벽','오른쪽 벽'];
+var $ = function(id){return document.getElementById(id)};
+var S = {part:null, qs:[], res:{}, correct:0, wall:0, angle:0};
+
+function el(tag, cls, text){
+  var e = document.createElement(tag);
+  if(cls) e.className = cls;
+  if(text != null) e.textContent = text;
+  return e;
+}
+
+// 물방울 장식
+(function(){
+  var b = $('bubbles');
+  for(var i=0;i<18;i++){
+    var s = el('i'), size = 8+Math.random()*26;
+    s.style.cssText = 'left:'+Math.random()*100+'%;width:'+size+'px;height:'+size+'px;animation-duration:'+(8+Math.random()*12)+'s;animation-delay:-'+Math.random()*14+'s';
+    b.appendChild(s);
+  }
+})();
+
+// ===== 시작 화면 =====
+function buildStart(){
+  var box = $('partList'); box.textContent = '';
+  PARTS.forEach(function(p, i){
+    var b = el('button','part');
+    b.appendChild(el('b',null,p.name));
+    b.appendChild(el('span',null,(p.to-p.from+1)+'문제 · 방 안 물건 '+(p.to-p.from+1)+'개'));
+    b.onclick = function(){ startPart(i); };
+    box.appendChild(b);
+  });
+}
+
+function startPart(i){
+  var p = PARTS[i];
+  S.part = i;
+  S.qs = Q.filter(function(q){return q.n>=p.from && q.n<=p.to});
+  S.res = {}; S.correct = 0; S.wall = 0; S.angle = 0; S.opened = {}; S.doorOpen = false;
+  $('start').classList.add('hidden');
+  $('game').classList.remove('hidden');
+  $('partName').textContent = p.name;
+  buildRoom(); updateHud(); rotate(true);
+  fit();
+}
+
+// ===== 방 만들기 =====
+function buildRoom(){
+  [0,1,2,3].forEach(function(w){
+    var wall = $('w'+w); wall.textContent = '';
+    wall.appendChild(el('div','tag',WALLS[w]));
+    var st = el('div','items stat'); st.id = 'si'+w;   // 돌릴 때도 보이는 벽 위 수납함
+    wall.appendChild(st);
+  });
+  // 자물쇠
+  var lock = $('lock'); lock.textContent = '';
+  S.qs.forEach(function(){ lock.appendChild(el('div','slot','?')); });
+  // 벽 표시
+  var dots = $('dots'); dots.textContent = '';
+  WALLS.forEach(function(n,i){ var s = el('span',null,n); s.id='dot'+i; dots.appendChild(s); });
+}
+
+function updateHud(){
+  var done = Object.keys(S.res).length;
+  $('progress').textContent = '푼 문제 ' + done + '/' + S.qs.length + ' · 맞힌 ' + S.correct;
+}
+
+function rotate(instant){
+  $('room').style.transform = 'rotateY('+(-S.angle)+'deg)';
+  for(var i=0;i<4;i++) $('dot'+i).className = (i===S.wall) ? 'cur' : '';
+  var box = $('items');
+  clearTimeout(S.tm);
+  function settle(){            // 멈춘 뒤: 누를 수 있는 층을 켜고, 그 벽의 보기용 복사본은 숨김
+    renderItems(); box.classList.remove('fade');
+    for(var k=0;k<4;k++) $('w'+k).classList.toggle('cur', k===S.wall);
+  }
+  if(instant){ settle(); return; }
+  box.classList.add('fade');   // 돌리는 중: 누르는 층은 숨기고 벽 위 복사본이 보임
+  for(var k=0;k<4;k++) $('w'+k).classList.remove('cur');
+  S.tm = setTimeout(settle, 650);
+}
+
+// 벽마다 다른 수납함을 벽 위에 그림 (3D 밖의 평평한 층이라 항상 눌림)
+function wallList(w){
+  var list = [];
+  S.qs.forEach(function(q, i){ if(i % 4 === w) list.push({q:q, i:i}); });
+  return list;
+}
+function cabKeyFor(i){
+  var w = i % 4, p = (i - w) / 4, n = wallList(w).length;
+  if(w === 0 || w === 2) return w + '-' + (p < Math.ceil(n/2) ? 0 : 1);
+  if(w === 1) return '1-0';
+  return '3-' + p;
+}
+var STATIC = false;   // true 면 벽에 붙는 보기용 복사본(누를 수 없음)
+function renderItems(){
+  renderWall($('items'), S.wall);
+  STATIC = true;
+  for(var k=0;k<4;k++) renderWall($('si'+k), k);
+  STATIC = false;
+}
+function renderWall(box, w){
+  box.textContent = '';
+  var list = wallList(w), h = Math.ceil(list.length/2);
+  if(w === 0){          // 앞 벽: 선반장 둘 + 가운데 방 문
+    box.appendChild(makeCab('shelf', list.slice(0,h), '0-0'));
+    box.appendChild(makeDoor());
+    box.appendChild(makeCab('shelf', list.slice(h), '0-1'));
+  } else if(w === 1){   // 오른쪽 벽: 큰 서랍장 (서랍이 아래로 열림)
+    box.appendChild(makeCab('chest', list, '1-0'));
+  } else if(w === 2){   // 뒷 벽: 유리 진열장 둘 (양쪽 유리문)
+    box.appendChild(makeCab('glass', list.slice(0,h), '2-0'));
+    box.appendChild(makeCab('glass', list.slice(h), '2-1'));
+  } else {              // 왼쪽 벽: 사물함 (칸마다 문)
+    list.forEach(function(en, p){ box.appendChild(makeLocker(en, '3-'+p)); });
+  }
+}
+function makeItem(en){
+  var q = en.q, i = en.i;
+  var b = el(STATIC ? 'span' : 'button','item', ICONS[i % ICONS.length]);
+  b.setAttribute('aria-label', (i+1)+'번 물건: 집어서 문제 풀기');
+  b.appendChild(el('small',null,(i+1)+'번'));
+  var r = S.res[q.n];
+  if(r !== undefined){
+    b.disabled = true; b.classList.add(r?'right':'wrong');
+    b.appendChild(el('span','mark', r?'✅':'❌'));
+  }
+  b.onclick = function(){ openQuestion(q, i); };
+  return b;
+}
+// 수납함 문 만들기: 눌러서 열면 안 물건을 집을 수 있음
+function makeDoorPanel(cls, key, box, label){
+  var d = el('button','cdoor '+cls);
+  d.setAttribute('aria-label','수납함 문 열기');
+  if(STATIC) d.tabIndex = -1;
+  if(label) d.appendChild(el('span',null,label));
+  d.onclick = function(){ S.opened[key] = true; box.classList.add('open'); };
+  return d;
+}
+function makeCab(kind, entries, key){
+  var cab = el('div','cab k-'+kind + (S.opened[key] ? ' open' : ''));
+  var inside = el('div','inside');
+  var per = kind==='chest' ? 3 : (kind==='glass' ? 1 : 2);
+  var tiers = Math.max(1, Math.ceil(entries.length/per));
+  for(var t=0;t<tiers;t++){
+    var tier = el('div','tier');
+    entries.slice(t*per, t*per+per).forEach(function(en){ tier.appendChild(makeItem(en)); });
+    inside.appendChild(tier);
+  }
+  cab.appendChild(inside);
+  if(kind==='shelf') cab.appendChild(makeDoorPanel('hl', key, cab, '눌러서 열기'));
+  if(kind==='chest') cab.appendChild(makeDoorPanel('slide', key, cab, '눌러서 서랍 열기'));
+  if(kind==='glass'){
+    cab.appendChild(makeDoorPanel('gl', key, cab));
+    cab.appendChild(makeDoorPanel('gr', key, cab));
+  }
+  return cab;
+}
+function makeLocker(en, key){
+  var lk = el('div','locker' + (S.opened[key] ? ' open' : ''));
+  var inside = el('div','inside'); inside.appendChild(makeItem(en));
+  lk.appendChild(inside);
+  lk.appendChild(el('em',null,(en.i+1)+''));
+  lk.appendChild(makeDoorPanel('lk', key, lk, '열기'));
+  return lk;
+}
+// 방 문: 모두 맞히면 열림, 아니면 안내
+function makeDoor(){
+  var d = el('div','door' + (S.doorOpen ? ' open' : ''));
+  d.innerHTML = '<div class="frame"></div><div class="panel l"><i class="knob"></i></div><div class="panel r"><i class="knob"></i></div><div class="padlock">🔒</div>';
+  if(STATIC) return d;
+  d.id = 'door';
+  d.setAttribute('role','button'); d.tabIndex = 0;
+  function tryDoor(){
+    if(S.doorOpen) { toast('🚪 문이 열려 있어요!'); return; }
+    if(S.correct === S.qs.length){ S.doorOpen = true; d.classList.add('open'); toast('🎉 문이 열렸어요!'); }
+    else toast('🔒 자물쇠 숫자 '+S.correct+'/'+S.qs.length+'개 열림 · 문제를 모두 맞혀야 열려요');
+  }
+  d.onclick = tryDoor;
+  d.onkeydown = function(e){ if(e.key==='Enter'||e.key===' ') tryDoor(); };
+  return d;
+}
+function toast(msg){
+  var t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(S.tt); S.tt = setTimeout(function(){ t.classList.remove('show'); }, 2600);
+}
+// 순서대로 다음 안 푼 문제로
+function nextQuestion(){
+  for(var i=0;i<S.qs.length;i++){
+    if(S.res[S.qs[i].n] === undefined){
+      var w = i % 4, d = (w - S.wall + 4) % 4; if(d>2) d -= 4;
+      S.angle += d*90; S.wall = w;
+      S.opened[cabKeyFor(i)] = true;
+      rotate();
+      openQuestion(S.qs[i], i);
+      return;
+    }
+  }
+  showResult();
+}
+$('nextQ').onclick = nextQuestion;
+function turn(dir){
+  // 오른쪽(+1)으로 돌면 오른쪽 벽(3번)이, 왼쪽(-1)이면 왼쪽 벽(1번)이 나옴
+  S.angle -= dir*90;
+  S.wall = ((S.wall - dir) % 4 + 4) % 4;
+  rotate();
+}
+$('prev').onclick = function(){ turn(-1); };
+$('next').onclick = function(){ turn(1); };
+document.addEventListener('keydown', function(e){
+  if($('game').classList.contains('hidden') || !$('modal').classList.contains('hidden')) return;
+  if(e.key === 'ArrowLeft') turn(-1);
+  if(e.key === 'ArrowRight') turn(1);
+});
+// 화면 폭에 맞게 방 크기 조절
+function fit(){
+  var vp = $('viewport'); if(!vp.clientWidth) return;
+  var s = Math.min(1, vp.clientWidth/640, vp.clientHeight/400);
+  $('stage').style.transform = 'scale('+s+')';
+}
+window.addEventListener('resize', fit);
+$('backBtn').onclick = function(){
+  $('game').classList.add('hidden'); $('start').classList.remove('hidden');
+};
+
+// ===== 문제 창 =====
+function fmtAnswer(q){
+  if(q.t==='ox') return q.a;
+  if(q.t==='order') return q.a.join(' → ');
+  if(q.t==='match') return q.terms.map(function(t,i){return (i+1)+'-'+q.a[i]}).join(' · ');
+  var n = ['①','②','③','④'][q.a];
+  return n+' '+q.c[q.a];
+}
+
+function openQuestion(q, idx){
+  if(S.res[q.n] !== undefined) return;
+  var card = $('card'); card.textContent = '';
+  var meta = el('div','meta');
+  [ 'Q'+(idx+1)+' / '+S.qs.length, TYPE[q.t], STAR[q.d] ].forEach(function(t){ meta.appendChild(el('span',null,t)); });
+  card.appendChild(meta);
+  card.appendChild(el('div','q',q.q));
+  var area = el('div'); card.appendChild(area);
+  var fb = el('div'); card.appendChild(fb);
+  var answered = false;
+
+  function finish(ok, buildMark){
+    if(answered) return; answered = true;
+    S.res[q.n] = ok;
+    if(ok){
+      var slot = $('lock').children[S.correct];
+      S.correct++;
+      slot.textContent = String((q.n*7) % 10);
+      slot.classList.add('on');
+    }
+    renderItems();
+    updateHud();
+    if(buildMark) buildMark();
+    fb.className = 'fb '+(ok?'ok':'no');
+    fb.textContent = '';
+    fb.appendChild(el('b',null, ok ? '🎉 맞았어요! 자물쇠 숫자가 열렸어요.' : '🌊 아쉬워요. 정답: '+fmtAnswer(q)));
+    fb.appendChild(el('div',null,'해설: '+q.e));
+    var btns = el('div','btns');
+    var close = el('button','btn','닫기'); close.onclick = closeQuestion;
+    btns.appendChild(close); fb.appendChild(btns);
+    close.focus();
+  }
+
+  if(q.t==='ox'){
+    var box = el('div','ox');
+    ['O','X'].forEach(function(v){
+      var b = el('button','choice',v);
+      b.onclick = function(){
+        finish(v===q.a, function(){
+          box.querySelectorAll('button').forEach(function(x){
+            x.disabled = true;
+            if(x.textContent===q.a) x.classList.add('correct');
+            else if(x===b) x.classList.add('mine-bad');
+          });
+        });
+      };
+      box.appendChild(b);
+    });
+    area.appendChild(box);
+  } else if(q.t==='order'){
+    var picked = [];
+    var seq = el('div','seq','선택한 순서: (없음)');
+    var list = el('div','choices');
+    var L = ['A','B','C','D'];
+    var submit = el('button','btn','확인'); submit.disabled = true;
+    var undo = el('button','btn ghost','되돌리기');
+    function refresh(){
+      seq.textContent = '선택한 순서: ' + (picked.length ? picked.join(' → ') : '(없음)');
+      list.querySelectorAll('button').forEach(function(b){ b.disabled = picked.indexOf(b.dataset.k)>=0; });
+      submit.disabled = picked.length!==4;
+    }
+    q.items.forEach(function(t,i){
+      var b = el('button','choice', L[i]+'  '+t); b.dataset.k = L[i];
+      b.onclick = function(){ if(picked.length<4){ picked.push(L[i]); refresh(); } };
+      list.appendChild(b);
+    });
+    undo.onclick = function(){ picked.pop(); refresh(); };
+    submit.onclick = function(){
+      finish(picked.join('')===q.a.join(''), function(){
+        list.querySelectorAll('button').forEach(function(b){b.disabled=true}); submit.disabled=true; undo.disabled=true;
+      });
+    };
+    area.appendChild(list); area.appendChild(seq);
+    var bt = el('div','btns'); bt.appendChild(submit); bt.appendChild(undo); area.appendChild(bt);
+  } else if(q.t==='match'){
+    var G = ['가','나','다','라'];
+    var ds = el('div','descs');
+    q.descs.forEach(function(d,i){ ds.appendChild(el('div',null,G[i]+'  '+d)); });
+    area.appendChild(ds);
+    var pick = [null,null,null,null];
+    var ok2 = el('button','btn','확인'); ok2.disabled = true;
+    var rows = [];
+    q.terms.forEach(function(t,i){
+      var row = el('div','row'); row.appendChild(el('span','lab',(i+1)+'  '+t));
+      G.forEach(function(g){
+        var b = el('button','mini',g);
+        b.onclick = function(){
+          // 같은 글자를 이미 쓴 줄이 있으면 그 줄을 비움
+          for(var k=0;k<4;k++) if(pick[k]===g) pick[k]=null;
+          pick[i] = g; paint();
+        };
+        row.appendChild(b);
+      });
+      rows.push(row); area.appendChild(row);
+    });
+    function paint(){
+      rows.forEach(function(r,i){
+        r.querySelectorAll('.mini').forEach(function(b){ b.classList.toggle('sel', pick[i]===b.textContent); });
+      });
+      ok2.disabled = pick.indexOf(null)>=0;
+    }
+    ok2.onclick = function(){
+      finish(pick.join('')===q.a.join(''), function(){
+        area.querySelectorAll('button').forEach(function(b){b.disabled=true}); ok2.disabled=true;
+      });
+    };
+    var bt2 = el('div','btns'); bt2.appendChild(ok2); area.appendChild(bt2);
+  } else {
+    // 4지선다 · 빈칸 · 상황 · 부탁 고치기
+    var cs = el('div','choices'), N = ['①','②','③','④'];
+    q.c.forEach(function(t,i){
+      var b = el('button','choice', N[i]+'  '+t);
+      b.onclick = function(){
+        finish(i===q.a, function(){
+          cs.querySelectorAll('button').forEach(function(x,j){
+            x.disabled = true;
+            if(j===q.a) x.classList.add('correct');
+            else if(x===b) x.classList.add('mine-bad');
+          });
+        });
+      };
+      cs.appendChild(b);
+    });
+    area.appendChild(cs);
+  }
+  $('modal').classList.remove('hidden');
+}
+
+function closeQuestion(){
+  $('modal').classList.add('hidden');
+  if(Object.keys(S.res).length === S.qs.length) showResult();
+}
+
+// ===== 결과 =====
+function showResult(){
+  var total = S.qs.length, perfect = S.correct === total;
+  if(perfect){
+    turnToDoor();
+    setTimeout(function(){
+      var d = $('door'); S.doorOpen = true;
+      if(d) d.classList.add('open');
+    }, 900);
+  }
+  var card = $('card'); card.textContent = '';
+  card.appendChild(el('div','center', perfect ? '🚪✨ 문이 활짝 열렸어요!' : '🔒 문이 아직 닫혀 있어요'));
+  card.appendChild(el('div','score', S.correct+' / '+total));
+  var pct = Math.round(S.correct/total*100);
+  card.appendChild(el('div','center', '점수 '+pct+'점 · '+(perfect ? '모든 자물쇠 숫자를 열어 탈출 성공!' : '자물쇠 숫자 '+S.correct+'개만 열렸어요. 다시 풀어 문을 열어 보세요.')));
+  var btns = el('div','btns'); btns.style.justifyContent = 'center';
+  var again = el('button','btn','다시 풀기'); again.onclick = function(){ $('modal').classList.add('hidden'); startPart(S.part); };
+  var pick = el('button','btn ghost','Part 고르기'); pick.onclick = function(){ $('modal').classList.add('hidden'); $('backBtn').onclick(); };
+  var view = el('button','btn ghost','방 둘러보기'); view.onclick = function(){ $('modal').classList.add('hidden'); };
+  btns.appendChild(again); btns.appendChild(pick); btns.appendChild(view);
+  card.appendChild(btns);
+  $('modal').classList.remove('hidden');
+  again.focus();
+}
+function turnToDoor(){
+  // 앞 벽(문이 있는 벽)이 보이도록 가장 가까운 방향으로 돌림
+  var d = (0 - S.wall + 4) % 4; if(d>2) d -= 4;
+  S.angle += d*90; S.wall = 0; rotate();
+}
+
+buildStart();
+</script>
+</body>
+</html>
