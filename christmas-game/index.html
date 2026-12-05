@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>루돌프의 선물 대작전 3D</title>
+<style>
+  html,body{margin:0;height:100%;background:#070b1f;overflow:hidden;font-family:"Malgun Gothic",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+  #wrap{position:fixed;inset:0}
+  canvas{display:block}
+  #hud{position:absolute;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.7)}
+  .tl{position:absolute;left:18px;top:12px;font-weight:bold;font-size:18px;line-height:1.7}
+  #hearts{font-size:26px;letter-spacing:2px;color:#ff5252}
+  .bar{display:inline-block;width:110px;height:12px;background:rgba(255,255,255,.25);border-radius:6px;vertical-align:middle;overflow:hidden;margin:0 6px}
+  .bar i{display:block;height:100%;width:100%;background:#69f0ae}
+  #prog{position:absolute;left:50%;top:26px;transform:translateX(-50%);width:min(380px,46vw);height:8px;background:rgba(255,255,255,.25);border-radius:4px}
+  #progFill{height:100%;width:0;background:#ff5252;border-radius:4px}
+  #progDot{position:absolute;top:50%;left:0;width:14px;height:14px;margin:-7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 10px #f00}
+  #progBoss,#progGinger{position:absolute;top:-24px;transform:translateX(-50%);font-size:18px}
+  #progSanta{position:absolute;right:-30px;top:-11px;font-size:20px}
+  #bossBox{position:absolute;left:50%;top:52px;transform:translateX(-50%);text-align:center;font-weight:bold;display:none}
+  #bossBar{width:min(320px,60vw);height:12px;border:2px solid #fff;background:rgba(0,0,0,.4);margin-top:4px}
+  #bossFill{height:100%;background:#e53935;width:100%}
+  #msg{position:absolute;left:0;right:0;top:130px;text-align:center;font-size:clamp(18px,3vw,28px);font-weight:bold;color:#fff59d;transition:opacity .4s;opacity:0;padding:0 16px}
+  #flash{position:absolute;inset:0;background:radial-gradient(transparent 45%,rgba(255,0,0,.6));opacity:0;transition:opacity .3s}
+  #panel{position:absolute;inset:0;background:rgba(5,10,35,.66);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:auto;padding:16px;color:#fff}
+  #panel h1{font-size:clamp(30px,6vw,56px);margin:0 0 18px;text-shadow:0 4px 0 #000}
+  #panel p{margin:6px 0;font-size:clamp(14px,2.2vw,20px)}
+  #panel .go{margin-top:26px;font-size:clamp(18px,2.6vw,24px);color:#fff59d;font-weight:bold;animation:blink 1.2s infinite}
+  @keyframes blink{50%{opacity:.35}}
+  #touch{position:absolute;left:0;right:0;bottom:0;display:none;justify-content:space-between;align-items:flex-end;padding:14px;pointer-events:none}
+  #touch div{display:flex;gap:10px;pointer-events:auto}
+  #touch button{width:74px;height:74px;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.15);color:#fff;font-size:16px;border-radius:16px;touch-action:none;font-family:inherit}
+  @media (pointer:coarse){#touch{display:flex}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div class="tl">
+      <div id="hearts">❤❤❤❤❤</div>
+      <div>점수 <span id="score">0</span></div>
+      <div>배달 🎁 <span id="deliv">0</span></div>
+      <div>대포<span class="bar"><i id="cannonFill"></i></span><span id="cannonTxt">준비!</span></div>
+    </div>
+    <div id="prog"><div id="progFill"></div><span id="progGinger">🍪</span><span id="progBoss">☃</span><span id="progSanta">🎅</span><div id="progDot"></div></div>
+    <div id="bossBox"><span id="bossName"></span><div id="bossBar"><div id="bossFill"></div></div></div>
+    <div id="msg"></div>
+    <div id="flash"></div>
+  </div>
+  <div id="panel"></div>
+  <div id="touch">
+    <div><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button></div>
+    <div><button data-k="KeyX">🎁<br>배달</button><button data-k="Space">⤴<br>점프</button><button data-k="Fire">💥<br>대포</button></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const panel = $('panel');
+if (!window.THREE) {
+  panel.innerHTML = '<h1>앗!</h1><p>3D 그림 도구를 불러오지 못했어요.</p><p>인터넷 연결을 확인하고 새로고침해 주세요.</p>';
+  throw new Error('three.js 없음');
+}
+
+// ================= 설정 =================
+const GOAL = 1650;        // 산타까지 거리
+const BOSS_AT = {ginger: 520, snow: 1080};   // 괴물이 나오는 거리
+const BOSS_NAME = {ginger: '진저브래드 괴물', snow: '눈사람 괴물', evil: '😈 악마 산타'};
+const BASE_SPEED = 14;    // 달리는 속도
+const SHOOT_WAIT = 1.5;   // 대포 한 번 쏘면 1.5초 기다리기
+const MAX_LIVES = 5;
+const ROAD = 6.3;         // 루돌프가 움직일 수 있는 좌우 범위
+
+// ================= 기본 3D 장면 =================
+const renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+$('wrap').prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const skyC = document.createElement('canvas'); skyC.width = 2; skyC.height = 256;
+{ const g = skyC.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#050920'); gr.addColorStop(0.5, '#18265e'); gr.addColorStop(1, '#3c4f96');
+  g.fillStyle = gr; g.fillRect(0, 0, 2, 256); }
+scene.background = new THREE.CanvasTexture(skyC);
+scene.fog = new THREE.Fog(0x34488c, 40, 125);
+
+scene.add(new THREE.HemisphereLight(0xc8d8ff, 0x3a4570, 0.8));
+const moonLight = new THREE.DirectionalLight(0xe3ecff, 0.85); moonLight.position.set(-20, 30, 20); scene.add(moonLight);
+scene.add(new THREE.AmbientLight(0xffe0c0, 0.15));
+
+// 재료(색) 도우미
+const matCache = {};
+function mat(color, opts = {}) {
+  const k = color + JSON.stringify(opts);
+  return matCache[k] || (matCache[k] = new THREE.MeshStandardMaterial(Object.assign({color, roughness: 0.7, metalness: 0}, opts)));
+}
+const newMat = (color, opts = {}) => new THREE.MeshStandardMaterial(Object.assign({color, roughness: 0.7, metalness: 0}, opts));
+function sph(r, m, x, y, z, sx = 1, sy = 1, sz = 1) {
+  const o = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); return o;
+}
+function box(w, h, d, m, x, y, z) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; }
+function cyl(rt, rb, h, m, x, y, z, seg = 16) { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); return o; }
+function stick(a, b, r, m) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 10), m);
+  o.position.copy(A).add(B).multiplyScalar(0.5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+  return o;
+}
+function torus(r, t, m, x, y, z, arc = Math.PI * 2) { const o = new THREE.Mesh(new THREE.TorusGeometry(r, t, 10, 24, arc), m); o.position.set(x, y, z); return o; }
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// ================= 하늘 · 땅 · 장식 =================
+{ // 별
+  const n = 400, p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = rand(-1.3, 1.3), e = rand(0.15, 1.2), r = 300;
+    p[i*3] = Math.sin(a) * Math.cos(e) * r; p[i*3+1] = Math.sin(e) * r; p[i*3+2] = -Math.cos(a) * Math.cos(e) * r;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({color: 0xffffff, size: 1.6, fog: false})));
+  // 달
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial({color: 0xfffbe0, fog: false}));
+  moon.position.set(-70, 85, -260); scene.add(moon);
+  const gc = document.createElement('canvas'); gc.width = gc.height = 64;
+  const gg = gc.getContext('2d'), rg = gg.createRadialGradient(32, 32, 0, 32, 32, 32);
+  rg.addColorStop(0, 'rgba(255,250,220,.7)'); rg.addColorStop(1, 'rgba(255,250,220,0)'); gg.fillStyle = rg; gg.fillRect(0, 0, 64, 64);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(gc), fog: false, depthWrite: false}));
+  glow.scale.set(70, 70, 1); glow.position.copy(moon.position); scene.add(glow);
+}
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 340), mat(0xf2f6ff, {roughness: 1}));
+ground.rotation.x = -Math.PI / 2; ground.position.z = -150; scene.add(ground);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(15, 340), mat(0xd5e2f7, {roughness: 1}));
+road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, -150); scene.add(road);
+
+// 사탕지팡이 길 표시
+const stripeC = document.createElement('canvas'); stripeC.width = 8; stripeC.height = 64;
+{ const g = stripeC.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 64); g.fillStyle = '#e53935';
+  for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 8, 8); }
+const stripeTex = new THREE.CanvasTexture(stripeC); stripeTex.wrapS = stripeTex.wrapT = THREE.RepeatWrapping; stripeTex.repeat.set(1, 3);
+const caneMat = new THREE.MeshStandardMaterial({map: stripeTex, roughness: 0.4});
+function makeCane(side) {
+  const g = new THREE.Group();
+  g.add(cyl(0.09, 0.09, 1.3, caneMat, 0, 0.65, 0, 10));
+  const hook = torus(0.22, 0.09, caneMat, side * 0.22, 1.3, 0, Math.PI); g.add(hook);
+  return g;
+}
+const decor = [];
+const CANE_GAP = 10, CANE_N = 14;
+for (let i = 0; i < CANE_N; i++) for (const s of [-1, 1]) {
+  const c = makeCane(s); c.position.set(s * 7.8, 0, 10 - i * CANE_GAP); scene.add(c); decor.push({o: c, len: CANE_N * CANE_GAP});
+}
+// 눈 덮인 나무
+function makeTree() {
+  const g = new THREE.Group(), green = mat(0x2e6b4f), snow = mat(0xffffff, {roughness: 0.9});
+  g.add(cyl(0.25, 0.3, 1.2, mat(0x5d4037), 0, 0.6, 0, 8));
+  [[2.2, 2.4, 1.9], [1.7, 2.0, 3.1], [1.15, 1.6, 4.2]].forEach(([r, h, y]) => {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), green); c.position.y = y; g.add(c);
+    const s = new THREE.Mesh(new THREE.ConeGeometry(r * 0.45, h * 0.4, 9), snow); s.position.y = y + h * 0.32; g.add(s);
+  });
+  const ornaments = [0xff5252, 0xffd54f, 0x40c4ff];
+  for (let i = 0; i < 5; i++) {
+    const a = rand(0, Math.PI * 2), y = rand(1.4, 4.0), r = 2.1 - (y - 1.4) * 0.45;
+    g.add(sph(0.14, mat(ornaments[i % 3], {emissive: ornaments[i % 3], emissiveIntensity: 0.6}), Math.cos(a) * r, y, Math.sin(a) * r));
+  }
+  return g;
+}
+const TREE_GAP = 13, TREE_N = 12;
+for (let i = 0; i < TREE_N; i++) for (const s of [-1, 1]) {
+  const t = makeTree(); const sc = rand(0.8, 1.3); t.scale.set(sc, sc, sc);
+  t.position.set(s * rand(20, 30), 0, 10 - i * TREE_GAP - rand(0, 6)); scene.add(t); decor.push({o: t, len: TREE_N * TREE_GAP});
+}
+// 내리는 눈
+const SNOW_N = 1200, snowPos = new Float32Array(SNOW_N * 3);
+for (let i = 0; i < SNOW_N; i++) { snowPos[i*3] = rand(-35, 35); snowPos[i*3+1] = rand(0, 28); snowPos[i*3+2] = rand(-90, 12); }
+const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+scene.add(new THREE.Points(snowGeo, new THREE.PointsMaterial({color: 0xffffff, size: 0.18, transparent: true, opacity: 0.9})));
+
+// ================= 픽셀 눈덩이 (네모 픽셀 스타일) =================
+function makeSnowTex(cracks) {
+  const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const dx = x - 7.5, dy = y - 7.5, d = Math.hypot(dx, dy);
+    if (d > 7.3) continue;
+    let col;
+    if (d > 6.3) col = '#86a9cf';
+    else {
+      const l = (-dx - dy) / 9 + ((x * 73 + y * 151) % 7) / 20 - 0.15;
+      col = l > 0.6 ? '#ffffff' : l > 0.05 ? '#eef6ff' : l > -0.55 ? '#cfe2f5' : '#a7c4e2';
+    }
+    g.fillStyle = col; g.fillRect(x, y, 1, 1);
+  }
+  g.fillStyle = '#ffffff'; g.fillRect(4, 4, 2, 1); g.fillRect(4, 5, 1, 1);
+  g.fillStyle = '#4c6d96';
+  const crackA = [[4,9],[5,8],[6,8],[7,7],[7,6],[8,5],[9,5]], crackB = [[11,6],[10,7],[10,8],[9,9],[9,10],[8,11],[10,11]];
+  if (cracks >= 1) crackA.forEach(([x, y]) => g.fillRect(x, y, 1, 1));
+  if (cracks >= 2) crackB.forEach(([x, y]) => g.fillRect(x, y, 1, 1));
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  return t;
+}
+const SNOW_TEX = [makeSnowTex(0), makeSnowTex(1), makeSnowTex(2)];
+function makeSnowSprite(size) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: SNOW_TEX[0], transparent: true, alphaTest: 0.5}));
+  s.scale.set(size, size, 1); return s;
+}
+
+// ================= 3D 선물 · 당근 =================
+const GIFT_COLORS = [[0xe53935, 0xffd54f], [0x43a047, 0xfff176], [0x1e88e5, 0xffffff], [0x8e24aa, 0xffd54f], [0x212121, 0xff1744]];
+function makeGift(s, ci = Math.floor(Math.random() * 4)) {
+  const [bc, rc] = GIFT_COLORS[ci % GIFT_COLORS.length], g = new THREE.Group();
+  const bm = mat(bc, {roughness: 0.5}), rm = mat(rc, {metalness: 0.3, roughness: 0.4});
+  g.add(box(s, s, s, bm, 0, 0, 0));
+  g.add(box(s * 0.22, s * 1.03, s * 1.03, rm, 0, 0, 0)); g.add(box(s * 1.03, s * 1.03, s * 0.22, rm, 0, 0, 0));
+  const b1 = torus(s * 0.17, s * 0.06, rm, -s * 0.16, s * 0.62, 0); b1.rotation.y = 0.6; g.add(b1);
+  const b2 = torus(s * 0.17, s * 0.06, rm, s * 0.16, s * 0.62, 0); b2.rotation.y = -0.6; g.add(b2);
+  return g;
+}
+function makeCarrot() {
+  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 14), mat(0xff8f00, {emissive: 0x7a3000, emissiveIntensity: 0.35}));
+  body.rotation.x = Math.PI; inner.add(body);
+  [[0, 0], [0.5, 2.1], [-0.5, 4.2]].forEach(([tilt, a]) => {
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.6, 6), mat(0x43a047));
+    leaf.position.set(Math.cos(a) * 0.08, 0.8, Math.sin(a) * 0.08); leaf.rotation.set(Math.sin(a) * tilt, 0, Math.cos(a) * tilt); inner.add(leaf);
+  });
+  [[0.1, -0.15], [-0.05, 0.15]].forEach(([x, y]) => inner.add(box(0.36, 0.03, 0.05, mat(0xe65100), x * 0, y, 0.2)));
+  inner.rotation.z = 0.35;
+  return g;
+}
+
+// ================= 3D 루돌프 (등에 선물 대포) =================
+function makeRudolph() {
+  const g = new THREE.Group(), ri = new THREE.Group(); g.add(ri);
+  ri.rotation.y = Math.PI / 2;   // 앞(-z)을 보게
+  g.scale.setScalar(0.032);
+  const brown = mat(0x8b5a2b), dark = mat(0x5a3a1a), antler = mat(0x7a5230), gold = mat(0xffd54f, {metalness: 0.5, roughness: 0.3});
+  ri.add(sph(1, brown, 0, 0, 0, 34, 17, 18));
+  ri.add(sph(1, mat(0xc48a55), 4, -7, 0, 22, 8, 14));
+  ri.add(stick([22, 4, 0], [35, 20, 0], 9, brown));
+  ri.add(sph(14, brown, 38, 20, 0));
+  ri.add(sph(1, mat(0xa06a3a), 51, 15, 0, 11, 8, 9));
+  const noseMat = newMat(0xff2a2a, {emissive: 0xff0000, emissiveIntensity: 0.9, roughness: 0.3});
+  ri.add(sph(6, noseMat, 61, 16, 0));
+  [8, -8].forEach(z => { ri.add(sph(2.8, mat(0x111111, {roughness: 0.2}), 46, 25, z)); ri.add(sph(1, brown, 30, 30, z * 1.3, 7, 3, 4)); });
+  [-1, 1].forEach(s => {
+    const z = s * 6;
+    ri.add(stick([34, 31, z], [28, 52, z * 1.7], 2.6, antler));
+    ri.add(stick([28, 52, z * 1.7], [35, 63, z * 2], 2, antler));
+    ri.add(stick([30, 44, z * 1.4], [18, 49, z * 1.7], 2, antler));
+  });
+  ri.add(sph(6, mat(0xfff3e0), -35, 6, 0));
+  const scarf = new THREE.Group(); scarf.position.set(27, 10, 0); scarf.rotation.z = -0.7;
+  const ring = torus(10, 3.2, mat(0xc62828), 0, 0, 0); ring.rotation.x = Math.PI / 2; scarf.add(ring); ri.add(scarf);
+  const legs = [];
+  [[-20, 9], [-9, -9], [14, 9], [25, -9]].forEach(([lx, lz]) => {
+    const p = new THREE.Group(); p.position.set(lx, -6, lz);
+    p.add(stick([0, 0, 0], [0, -22, 0], 3.6, dark)); p.add(sph(4.2, mat(0x222222), 0, -23, 0));
+    ri.add(p); legs.push(p);
+  });
+  ri.add(box(32, 6, 26, mat(0x2e7d32), -8, 16, 0));
+  ri.add(box(26, 20, 22, mat(0xd32f2f), -8, 29, 0));
+  ri.add(box(4, 20.6, 22.6, gold, -8, 29, 0)); ri.add(box(26.6, 20.6, 4, gold, -8, 29, 0));
+  ri.add(sph(1, gold, -12, 41, 0, 5, 3, 3)); ri.add(sph(1, gold, -4, 41, 0, 5, 3, 3));
+  const barrel = new THREE.Group(); barrel.position.set(2, 31, 0);
+  const tube = cyl(5.5, 6.8, 30, mat(0x455a64, {metalness: 0.7, roughness: 0.3}), 15, 0, 0, 18); tube.rotation.z = -Math.PI / 2; barrel.add(tube);
+  const muzzle = torus(6, 2.2, gold, 30, 0, 0); muzzle.rotation.y = Math.PI / 2; barrel.add(muzzle);
+  ri.add(barrel);
+  scene.add(g);
+  return {g, ri, legs, barrel, noseMat};
+}
+
+// ================= 3D 눈사람 괴물 =================
+const BOSS_PARTS = [[0, -78, 50], [0, 0, 38], [0, 58, 28]];   // [x, y, 반지름]
+const BOSS_SCALE = 0.04;
+function makeBoss() {
+  const g = new THREE.Group(), bi = new THREE.Group(); g.add(bi);
+  g.scale.setScalar(BOSS_SCALE);
+  const snow = newMat(0xf4f8ff, {roughness: 0.95}), coal = mat(0x1f1f1f, {roughness: 0.5}), wood = mat(0x5d4037);
+  BOSS_PARTS.forEach(([x, y, r]) => bi.add(sph(r, snow, x, y, 0)));
+  [[14, 38, 0], [0, 38, 0], [-16, 38, 0], [-60, 50, -78], [-82, 50, -78]].forEach(([y, r, cy]) =>
+    bi.add(sph(4.5, coal, 0, y, Math.sqrt(r * r - (y - cy) * (y - cy)))));
+  const eyeRed = mat(0xff1744, {emissive: 0xff0000, emissiveIntensity: 1});
+  [-10, 10].forEach(x => {
+    bi.add(sph(5, eyeRed, x, 64, 25));
+    const brow = box(15, 3.5, 4, coal, x, 73, 24); brow.rotation.z = x < 0 ? -0.45 : 0.45; bi.add(brow);
+  });
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(5, 30, 14), mat(0xff8f00));
+  nose.rotation.x = Math.PI / 2; nose.position.set(0, 56, 41); bi.add(nose);
+  [-12, -6, 0, 6, 12].forEach((x, i) => { const y = 47 + (i % 2 ? 3 : 0); bi.add(sph(2.6, coal, x, y, Math.sqrt(28 * 28 - x * x - (y - 58) * (y - 58)))); });
+  const hatMat = mat(0x1a1a1a, {roughness: 0.4});
+  bi.add(cyl(22, 22, 32, hatMat, 0, 100, 0, 24)); bi.add(cyl(33, 33, 6, hatMat, 0, 84, 0, 28)); bi.add(cyl(22.6, 22.6, 6, mat(0x7b1fa2), 0, 90, 0, 24));
+  const sc = torus(29, 6, mat(0xb71c1c), 0, 32, 0); sc.rotation.x = Math.PI / 2; bi.add(sc);
+  bi.add(box(11, 32, 6, mat(0xb71c1c), 14, 16, 30));
+  bi.add(stick([34, 5, 0], [80, 45, 0], 3, wood)); bi.add(stick([68, 34, 0], [90, 37, 0], 2, wood));
+  const armL = new THREE.Group(); armL.position.set(-32, 5, 0);
+  armL.add(stick([0, 0, 0], [-60, 20, 0], 3.5, wood)); armL.add(stick([-45, 15, 0], [-58, 38, 0], 2.2, wood)); armL.add(stick([-50, 17, 0], [-72, 10, 0], 2.2, wood));
+  const handBall = makeSnowSprite(22); handBall.position.set(-66, 26, 0); armL.add(handBall);
+  bi.add(armL);
+  scene.add(g);
+  return {g, bi, armL, handBall, flashMats: [snow], parts: BOSS_PARTS, sc: BOSS_SCALE};
+}
+
+// ================= 3D 진저브래드 괴물 =================
+// 사탕은 꽉 찬 공 모양 (반쪽 모양이면 돌 때 뒷면이 안 보였음)
+const gumGeo = new THREE.SphereGeometry(0.42, 18, 12); gumGeo.scale(1, 0.8, 1);
+const GUM_COLORS = [0xff1744, 0x00e676, 0xffea00, 0x40c4ff];
+function makeGumdrop() {
+  const c = GUM_COLORS[Math.floor(Math.random() * GUM_COLORS.length)];
+  const m = new THREE.Mesh(gumGeo, mat(c, {emissive: c, emissiveIntensity: 0.55, roughness: 0.3}));
+  m.add(sph(0.12, mat(0xffffff, {emissive: 0xffffff, emissiveIntensity: 0.6}), -0.15, 0.18, 0.2));   // 반짝이
+  return m;
+}
+function makeCookieWheel() {
+  const g = new THREE.Group();
+  const c = cyl(0.9, 0.9, 0.35, mat(0xb5651d, {roughness: 0.85}), 0, 0, 0, 24); c.rotation.z = Math.PI / 2; g.add(c);
+  [-0.18, 0.18].forEach(x => { const t = torus(0.68, 0.06, mat(0xffffff), x, 0, 0); t.rotation.y = Math.PI / 2; g.add(t); });
+  return g;
+}
+function makeGinger() {
+  const g = new THREE.Group(), gi = new THREE.Group(); g.add(gi);
+  g.scale.setScalar(1.25);
+  const dough = newMat(0xb5651d, {roughness: 0.85}), icing = mat(0xffffff, {roughness: 0.5}), choco = mat(0x3e2210);
+  const body = new THREE.Group(); body.scale.z = 0.5; gi.add(body);   // 납작한 쿠키 모양
+  body.add(sph(1.0, dough, 0, 4.3, 0));
+  body.add(sph(1.25, dough, 0, 2.6, 0, 1, 1.2, 1));
+  const limb = (a, b, r) => { const l = new THREE.Group(); l.add(stick(a, b, r, dough)); l.add(sph(r, dough, ...b)); return l; };
+  [-1, 1].forEach(s => {
+    body.add(limb([s * 0.55, 1.6, 0], [s * 0.95, 0.5, 0], 0.5));
+    body.add(box(1.0, 0.12, 1.06, icing, s * 0.95, 0.5, 0));
+  });
+  body.add(limb([0.9, 3.1, 0], [2.1, 3.8, 0], 0.42));
+  const ic = box(0.12, 0.9, 0.9, icing, 2.1, 3.8, 0); ic.rotation.z = 0.5; body.add(ic);
+  const armL = new THREE.Group(); armL.position.set(-0.9, 3.1, 0);
+  armL.add(limb([0, 0, 0], [-1.2, 0.7, 0], 0.42));
+  const ic2 = box(0.12, 0.9, 0.9, icing, -1.2, 0.7, 0); ic2.rotation.z = -0.5; armL.add(ic2);
+  body.add(armL);
+  [[3.0, 1.2], [2.4, 1.25], [1.8, 1.08]].forEach(([y, z], i) => body.add(sph(0.2, mat(GUM_COLORS[i], {emissive: GUM_COLORS[i], emissiveIntensity: 0.3}), 0, y, z)));
+  const pupil = mat(0xff1744, {emissive: 0xff0000, emissiveIntensity: 1});
+  [-0.35, 0.35].forEach(x => {
+    body.add(sph(0.17, icing, x, 4.45, 0.86)); body.add(sph(0.09, pupil, x, 4.45, 1.0));
+    const brow = box(0.42, 0.09, 0.12, choco, x, 4.72, 0.86); brow.rotation.z = x < 0 ? -0.45 : 0.45; body.add(brow);
+    body.add(sph(0.13, mat(0xff8a80), x * 1.6, 4.1, 0.75));
+  });
+  body.add(torus(0.3, 0.05, icing, 0, 3.92, 0.9, Math.PI));
+  scene.add(g);
+  return {g, gi, armL, flashMats: [dough], parts: [[0, 4.3, 1.0], [0, 2.6, 1.4], [0, 1.0, 0.9]], sc: 1.25};
+}
+
+// ================= 3D 산타와 썰매 =================
+function makeSanta() {
+  const g = new THREE.Group();
+  const red = newMat(0xc62828, {roughness: 0.5}), sleighRed = newMat(0xc62828, {roughness: 0.5}), gold = mat(0xffc107, {metalness: 0.6, roughness: 0.3}),
+    white = mat(0xffffff, {roughness: 0.9}), skin = newMat(0xffccbc), eyeM = newMat(0x111111);
+  // 썰매
+  g.add(box(3.6, 0.9, 2.6, sleighRed, 0, 0.95, 0));
+  g.add(box(3.6, 1.5, 0.4, sleighRed, 0, 1.7, -1.1));
+  const curl = cyl(0.55, 0.55, 3.6, sleighRed, 0, 1.15, 1.35, 18); curl.rotation.z = Math.PI / 2; g.add(curl);
+  g.add(box(3.7, 0.12, 2.7, gold, 0, 0.55, 0)); g.add(box(3.7, 0.12, 2.7, gold, 0, 1.42, 0));
+  [-1.4, 1.4].forEach(x => {
+    g.add(box(0.12, 0.12, 3.4, gold, x, 0.1, 0));
+    const tip = torus(0.4, 0.07, gold, x, 0.5, 1.7, Math.PI); tip.rotation.y = Math.PI / 2; tip.rotation.z = -Math.PI / 2; g.add(tip);
+    g.add(cyl(0.06, 0.06, 0.5, gold, x, 0.35, -0.9, 8)); g.add(cyl(0.06, 0.06, 0.5, gold, x, 0.35, 0.9, 8));
+  });
+  // 선물 자루
+  g.add(sph(0.95, mat(0x8d6e63, {roughness: 1}), -1.0, 1.9, -0.6));
+  const g1 = makeGift(0.55, 0); g1.position.set(-1.2, 2.85, -0.7); g1.rotation.y = 0.4; g.add(g1);
+  const g2 = makeGift(0.45, 2); g2.position.set(-0.6, 2.7, -0.5); g2.rotation.y = -0.3; g.add(g2);
+  const g3 = makeGift(0.4, 1); g3.position.set(1.3, 1.65, 0.6); g.add(g3);
+  // 산타
+  const s = new THREE.Group(); s.position.set(0.4, 0, 0); g.add(s);
+  s.add(sph(0.85, red, 0, 2.15, -0.1, 1, 1.05, 0.9));
+  s.add(box(0.12, 1.2, 0.2, white, 0, 2.15, 0.68));
+  s.add(cyl(0.83, 0.83, 0.22, mat(0x212121), 0, 1.95, -0.1, 20));
+  s.add(box(0.3, 0.26, 0.1, gold, 0, 1.95, 0.72));
+  s.add(sph(0.5, skin, 0, 3.15, 0));
+  const beardM = newMat(0xffffff, {roughness: 0.9});
+  s.add(sph(0.5, beardM, 0, 2.86, 0.22, 1, 1.15, 0.7));
+  s.add(sph(0.16, beardM, -0.15, 3.0, 0.45, 1.3, 0.6, 0.7)); s.add(sph(0.16, beardM, 0.15, 3.0, 0.45, 1.3, 0.6, 0.7));
+  s.add(sph(0.09, mat(0xff8a80), 0, 3.12, 0.5));
+  const eyes = [sph(0.06, eyeM, -0.17, 3.3, 0.44), sph(0.06, eyeM, 0.17, 3.3, 0.44)]; eyes.forEach(e => s.add(e));
+  const horns = new THREE.Group(); horns.visible = false; s.add(horns);   // 악마 뿔
+  [-1, 1].forEach(k => { const h = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.55, 10), mat(0x5a0000, {emissive: 0x330000})); h.position.set(k * 0.38, 3.75, 0.05); h.rotation.z = -k * 0.5; horns.add(h); });
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.95, 18), red); hat.position.set(0, 3.85, -0.08); hat.rotation.x = -0.35; s.add(hat);
+  const brim = torus(0.46, 0.13, white, 0, 3.45, 0); brim.rotation.x = Math.PI / 2; s.add(brim);
+  s.add(sph(0.14, white, 0, 4.25, -0.32));
+  const armR = new THREE.Group(); armR.position.set(0.8, 2.5, 0); s.add(armR);
+  armR.add(stick([0, 0, 0], [0.25, 0.8, 0.1], 0.18, red)); armR.add(sph(0.2, mat(0x2e7d32), 0.28, 0.95, 0.12));
+  const armL = new THREE.Group(); armL.position.set(-0.8, 2.4, 0); s.add(armL);
+  armL.add(stick([0, 0, 0], [-0.2, -0.6, 0.35], 0.18, red)); armL.add(sph(0.2, mat(0x2e7d32), -0.22, -0.7, 0.42));
+  const lamp = new THREE.PointLight(0xffd180, 1.2, 14); lamp.position.set(0, 4, 3); g.add(lamp);
+  const evilLight = new THREE.PointLight(0xff1744, 0, 18); evilLight.position.set(0, 3, 3); g.add(evilLight);
+  scene.add(g);
+  return {g, armR, red, sleighRed, skin, eyeM, beardM, eyes, horns, lamp, evilLight, phase: 'arrive', t: 0};
+}
+function setSantaLook(sa, evil) {
+  sa.red.color.setHex(evil ? 0x24102c : 0xc62828); sa.red.userData.base = evil ? 0x1a0010 : 0; sa.red.emissive.setHex(sa.red.userData.base);
+  sa.beardM.color.setHex(evil ? 0x4a4a4a : 0xffffff);
+  sa.sleighRed.color.setHex(evil ? 0x1c1c1c : 0xc62828); sa.sleighRed.userData.base = 0;
+  sa.skin.color.setHex(evil ? 0x9e5a5a : 0xffccbc);
+  sa.eyeM.color.setHex(evil ? 0xff1744 : 0x111111); sa.eyeM.emissive.setHex(evil ? 0xff0000 : 0);
+  sa.eyes.forEach(e => e.scale.setScalar(evil ? 1.8 : 1));
+  sa.horns.visible = evil; sa.evilLight.intensity = evil ? 1.1 : 0; sa.lamp.intensity = evil ? 0 : 1.2;
+}
+
+// ================= 3D 집 =================
+const HOUSE_COLORS = [0x8d6e63, 0x5c6bc0, 0x26a69a, 0xef8f6f, 0x7e57c2, 0xd4a373];
+function makeHouse(side, z) {
+  const g = new THREE.Group(), wallH = 3.2;
+  g.add(box(5, wallH, 6, mat(HOUSE_COLORS[Math.floor(Math.random() * HOUSE_COLORS.length)]), 0, wallH / 2, 0));
+  const shape = new THREE.Shape(); shape.moveTo(-3.1, 0); shape.lineTo(3.1, 0); shape.lineTo(0, 2.2); shape.closePath();
+  const rg = new THREE.ExtrudeGeometry(shape, {depth: 6.6, bevelEnabled: false}); rg.translate(0, 0, -3.3);
+  const roof = new THREE.Mesh(rg, mat(0x5d2a2a)); roof.position.y = wallH; g.add(roof);
+  const snowRoof = new THREE.Mesh(rg, mat(0xffffff, {roughness: 0.9})); snowRoof.position.y = wallH + 0.12; snowRoof.scale.set(0.98, 0.98, 1.02); g.add(snowRoof);
+  const cx = -side * 1.3;
+  g.add(box(0.75, 1.6, 0.75, mat(0x8d3b2a), cx, 4.85, 1.2));
+  g.add(box(0.95, 0.2, 0.95, mat(0xffffff), cx, 5.7, 1.2));
+  const face = -side * 2.51, rotY = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+  const winMat = newMat(0x263238, {emissive: 0x000000});
+  [-1.4, 1.4].forEach(wz => { const w = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.0), winMat); w.position.set(face, 2.1, wz); w.rotation.y = rotY; g.add(w); });
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.6), mat(0x4e342e)); door.position.set(face, 0.8, 0); door.rotation.y = rotY; g.add(door);
+  const wreath = torus(0.22, 0.07, mat(0x2e7d32), face - side * 0.03, 1.25, 0); wreath.rotation.y = rotY; g.add(wreath);
+  g.position.set(side * 13, 0, z);
+  scene.add(g);
+  return {g, side, winMat, chim: new THREE.Vector3(cx, 5.75, 1.2), done: false, aimed: false};
+}
+
+// ================= 눈싸움하는 아이들 =================
+const COATS = [0xff7043, 0x42a5f5, 0xab47bc, 0x66bb6a, 0xffca28, 0xec407a];
+function makeKid() {
+  const g = new THREE.Group(), coat = mat(COATS[Math.floor(Math.random() * COATS.length)]), hatC = mat(COATS[Math.floor(Math.random() * COATS.length)]);
+  g.add(cyl(0.1, 0.1, 0.5, mat(0x283593), -0.12, 0.25, 0, 8)); g.add(cyl(0.1, 0.1, 0.5, mat(0x283593), 0.12, 0.25, 0, 8));
+  g.add(cyl(0.27, 0.36, 0.62, coat, 0, 0.8, 0));
+  g.add(sph(0.25, mat(0xffd5b5), 0, 1.33, 0));
+  g.add(sph(0.035, mat(0x111111), -0.08, 1.36, 0.22)); g.add(sph(0.035, mat(0x111111), 0.08, 1.36, 0.22));
+  const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), hatC); beanie.position.y = 1.38; g.add(beanie);
+  g.add(sph(0.08, mat(0xffffff), 0, 1.68, 0));
+  const sc = torus(0.2, 0.06, mat(0xd32f2f), 0, 1.1, 0); sc.rotation.x = Math.PI / 2; g.add(sc);
+  const arms = [];
+  [-1, 1].forEach(s => {
+    const a = new THREE.Group(); a.position.set(s * 0.33, 1.02, 0);
+    a.add(stick([0, 0, 0], [0, -0.42, 0], 0.07, coat)); a.add(sph(0.08, mat(0xffffff), 0, -0.46, 0));
+    g.add(a); arms.push(a);
+  });
+  return {g, arm: arms[1], throwT: 0, bob: Math.random() * 6};
+}
+function makeKidPair(z) {
+  const g = new THREE.Group(); g.position.z = z;
+  const L = makeKid(), R = makeKid();
+  L.g.position.x = -10; L.g.rotation.y = Math.PI / 2;
+  R.g.position.x = 10; R.g.rotation.y = -Math.PI / 2;
+  L.g.scale.setScalar(1.5); R.g.scale.setScalar(1.5);
+  g.add(L.g, R.g);
+  [-1, 1].forEach(s => {   // 눈 요새
+    const w = box(0.5, 0.7, 1.8, mat(0xf0f5ff, {roughness: 1}), s * 9.1, 0.35, 0); g.add(w);
+    for (let i = -1; i <= 1; i++) g.add(sph(0.3, mat(0xffffff, {roughness: 1}), s * 9.1, 0.75, i * 0.6));
+  });
+  scene.add(g);
+  return {g, kids: [L, R], timer: rand(0.3, 1.2), turn: Math.random() < 0.5 ? 0 : 1};
+}
+
+// ================= 입력 =================
+const keys = {};
+const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyX', 'KeyA', 'KeyD', 'Enter'];
+addEventListener('keydown', e => {
+  if (GAME_KEYS.includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if ((e.code === 'Enter' || e.code === 'Space') && state !== 'play') startGame();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+document.querySelectorAll('#touch button').forEach(b => {
+  const k = b.dataset.k;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; if (state !== 'play') startGame(); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => keys[k] = false));
+});
+panel.addEventListener('pointerdown', () => startGame());
+// 마우스 왼쪽 클릭 = 대포 발사
+renderer.domElement.addEventListener('mousedown', e => { if (e.button === 0) keys.Fire = true; });
+addEventListener('mouseup', e => { if (e.button === 0) keys.Fire = false; });
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+const held = (...ks) => ks.some(k => keys[k]);
+
+// ================= 소리 =================
+let ac;
+function beep(freq, dur = 0.08, type = 'square', vol = 0.04) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = freq; g.gain.value = vol;
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+  } catch (e) {}
+}
+const melody = (notes, gap = 110) => notes.forEach((n, i) => setTimeout(() => beep(n, 0.15, 'triangle', 0.06), i * gap));
+
+// ================= 게임 상태 =================
+const R = Object.assign(makeRudolph(), {x: 0, vx: 0, inv: 0, run: 0, jy: 0, jvy: 0});
+let state = 'title', time = 0, stateTime = 0;
+let speed = 0, dist = 0, score = 0, lives = MAX_LIVES, delivered = 0;
+let shootCd = 0, firePrev = true, jumpPrev = true, xPrev = true, kick = 0, shake = 0, camX = 0, msgTimer = 0;
+let balls = [], shots = [], flyGifts = [], carrots = [], houses = [], kidPairs = [], parts = [];
+let boss = null, bossesDone = {}, santa = null;
+let nextBall = 0, nextHouse = 0, nextKids = 0, nextCarrot = 0;
+
+function clearWorld() {
+  [...balls, ...shots, ...flyGifts, ...carrots, ...houses, ...kidPairs, ...parts].forEach(o => { scene.remove(o.g || o.s); if (o.ring) scene.remove(o.ring); });
+  if (boss) scene.remove(boss.g);
+  if (santa) scene.remove(santa.g);
+  balls = []; shots = []; flyGifts = []; carrots = []; houses = []; kidPairs = []; parts = [];
+  boss = null; santa = null;
+}
+function startGame() {
+  if (state === 'play' || stateTime < 0.8) return;
+  clearWorld();
+  state = 'play'; stateTime = 0;
+  speed = BASE_SPEED; dist = 0; score = 0; lives = MAX_LIVES; delivered = 0;
+  shootCd = 0; firePrev = true; jumpPrev = true; xPrev = true; bossesDone = {};
+  R.x = 0; R.vx = 0; R.inv = 0; R.jy = 0; R.jvy = 0;
+  nextBall = 1.5; nextHouse = 0; nextKids = 4; nextCarrot = 4;
+  [-25, -55, -85].forEach((z, i) => houses.push(makeHouse(i % 2 ? 1 : -1, z)));
+  nextHouse = 20;
+  panel.style.display = 'none';
+  showMsg('산타에게 달려가자! X 로 집에 선물 배달!');
+  melody([523, 659, 784]);
+}
+function showPanel(html) { panel.innerHTML = html; panel.style.display = 'flex'; stateTime = 0; }
+function showMsg(m, sec = 2.5) { const e = $('msg'); e.textContent = m; e.style.opacity = 1; msgTimer = sec; }
+
+const TITLE_HTML = `<h1>🦌 루돌프의 선물 대작전</h1>
+  <p>눈덩이를 피하면서 산타에게 달려가요!</p>
+  <p>◀ ▶ 방향키 (또는 A D) : 옆으로 피하기</p>
+  <p>마우스 왼쪽 클릭 : 등에 달린 선물 대포 발사 (한 번 쏘면 1.5초 기다려야 해요)</p>
+  <p>Space : 점프! 굴러오는 큰 눈덩이와 쿠키 바퀴를 뛰어넘어요</p>
+  <p>X : 옆에 있는 집 굴뚝으로 선물 배달</p>
+  <p>큰 눈덩이는 3번 맞혀야 깨져요 · 🥕 당근을 먹으면 ❤ 회복</p>
+  <p>길가에서 눈싸움하는 아이들의 눈덩이도 조심!</p>
+  <p>가는 길에 🍪 진저브래드 괴물과 ☃ 눈사람 괴물이 나타나요!</p>
+  <div class="go">Enter 또는 Space 를 눌러 시작</div>`;
+showPanel(TITLE_HTML); stateTime = 1;
+
+// ================= 효과 =================
+const partGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+const partMats = {};
+function burst(x, y, z, colors, n = 14, sp = 5) {
+  for (let i = 0; i < n; i++) {
+    const c = colors[i % colors.length];
+    const m = new THREE.Mesh(partGeo, partMats[c] || (partMats[c] = new THREE.MeshBasicMaterial({color: c})));
+    m.position.set(x, y, z); scene.add(m);
+    const a = rand(0, Math.PI * 2), b = rand(-0.3, 1.2), v = rand(1, sp);
+    parts.push({g: m, vx: Math.cos(a) * Math.cos(b) * v, vy: Math.sin(b) * v + 2, vz: Math.sin(a) * Math.cos(b) * v, life: rand(0.6, 1.1)});
+  }
+}
+function hitRudolph() {
+  if (R.inv > 0 || state !== 'play') return;
+  lives--; R.inv = 1.5; shake = 0.5;
+  burst(R.x, 1.5, 0, [0xffffff, 0xcfe3ff], 18);
+  beep(160, 0.25, 'sawtooth', 0.06);
+  $('flash').style.opacity = 1; setTimeout(() => $('flash').style.opacity = 0, 180);
+  if (lives <= 0) {
+    state = 'over';
+    showPanel(`<h1 style="color:#90caf9">게임 오버</h1><p>점수 ${score} · 배달한 선물 ${delivered}개</p><p>눈덩이에 너무 많이 맞았어요. 다시 도전!</p><div class="go">Enter 또는 Space 를 눌러 다시 하기</div>`);
+    melody([392, 330, 262], 180);
+  }
+}
+
+// 눈덩이 만들기
+function addBall(o) {
+  const s = makeSnowSprite(o.r * 2); s.position.set(o.x, o.y, o.z); scene.add(s);
+  const b = Object.assign({s, sprite: true, vx: 0, vy: 0, vz: 0, world: false, ground: !!o.big, hp: o.big ? 3 : 1, flash: 0, spin: rand(-3, 3)}, o);
+  balls.push(b); return b;
+}
+// 눈덩이 말고 다른 던지는 물건 (젤리, 쿠키 바퀴, 석탄, 검은 선물)
+function addProj(obj, o) {
+  obj.position.set(o.x, o.y, o.z); scene.add(obj);
+  const b = Object.assign({s: obj, sprite: false, vx: 0, vy: 0, vz: 0, world: false, ground: false, hp: 1, flash: 0, spin: rand(4, 8)}, o);
+  balls.push(b); return b;
+}
+// (hx,hy,hz) 에서 루돌프 쪽 (tx, 1.2, 0) 으로 향하는 속도
+const aimVel = (hx, hy, hz, tx, sp) => new THREE.Vector3(tx - hx, 1.2 - hy, -hz).normalize().multiplyScalar(sp);
+
+// ================= 괴물들 =================
+function spawnBoss(type) {
+  const b = type === 'snow' ? makeBoss() : makeGinger();
+  b.baseY = type === 'snow' ? 5.3 : 0;
+  b.hp = type === 'snow' ? 12 : 7;
+  Object.assign(b, {type, max: b.hp, cd: 2.5, pat: 0, hit: 0, throwT: 0, bt: 0, burst: 0, burstT: 0, jumpT: 0, targetZ: -26});
+  b.g.position.set(0, b.baseY, -100);
+  boss = b;
+  showMsg(`⚠ ${BOSS_NAME[type]}이 나타났다! 선물 대포로 물리쳐!`, 3);
+  beep(110, 0.5, 'sawtooth', 0.07);
+}
+function startEvilBattle() {
+  const sa = santa;
+  setSantaLook(sa, true); sa.g.scale.setScalar(1.3); sa.phase = 'battle';
+  boss = {type: 'evil', g: sa.g, parts: [[0, 1.0, 1.9], [0.4, 2.2, 1.0], [0.4, 3.2, 0.6]], sc: 1.3, flashMats: [sa.red, sa.sleighRed],
+    hp: 20, max: 20, cd: 2.2, pat: 0, hit: 0, throwT: 0, bt: 0, burst: 0, burstT: 0, jumpT: 0, targetZ: -24, baseY: 2.2};
+  showMsg('😈 악마 산타였어! 선물 대포로 정신 차리게 해 줘!', 3.5);
+  melody([196, 185, 175, 165], 160);
+}
+function bossHand(b) {
+  const p = b.g.position;
+  if (b.type === 'snow') return [p.x - 3.9, p.y + 1.2, p.z];
+  if (b.type === 'ginger') return [p.x - 2.6, p.y + 4.7, p.z];
+  return [p.x + 1.5, p.y + 3.5, p.z];
+}
+function bossAttack(b) {
+  const [hx, hy, hz] = bossHand(b);
+  if (b.type === 'snow') {
+    const shoot = (tx, sp, r, big) => { const v = aimVel(hx, hy, hz, tx, sp); addBall({x: hx, y: hy, z: hz, vx: v.x, vy: v.y, vz: v.z, r, big}); };
+    if (b.pat === 0) shoot(R.x + R.vx * 0.6, 26, 0.5, false);
+    else if (b.pat === 1) [-3.5, 0, 3.5].forEach(o => shoot(R.x + o, 20, 0.5, false));
+    else shoot(R.x, 15, 1.1, true);
+    b.cd = b.hp < b.max / 2 ? 0.9 : 1.3;
+  } else if (b.type === 'ginger') {
+    if (b.pat === 0) [-4, -2, 0, 2, 4].forEach(o => { const v = aimVel(hx, hy, hz, R.x + o, 18); addProj(makeGumdrop(), {x: hx, y: hy, z: hz, vx: v.x, vy: v.y, vz: v.z, r: 0.35}); });
+    else if (b.pat === 1) { b.jumpT = 0.9; beep(180, 0.2, 'triangle', 0.05); }   // 점프 → 착지하면 쿠키 바퀴
+    else { b.burst = 3; b.burstT = 0; }
+    b.cd = b.hp < b.max / 2 ? 0.9 : 1.3;
+  } else {
+    if (b.pat === 0) [-3, 0, 3].forEach(o => { const v = aimVel(hx, hy, hz, R.x + o, 17); addProj(makeGift(0.6, 4), {x: hx, y: hy, z: hz, vx: v.x, vy: v.y, vz: v.z, r: 0.45}); });
+    else if (b.pat === 1) {   // 석탄 비: 한 칸만 안전
+      const safe = Math.floor(rand(0, 7));
+      for (let k = 0; k < 7; k++) {
+        if (k === safe) continue;
+        const x = Math.max(-ROAD - 0.5, Math.min(ROAD + 0.5, R.x + (k - 3) * 1.8));
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.62, 20), new THREE.MeshBasicMaterial({color: 0xff1744, transparent: true, opacity: 0.7}));
+        ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.06, 0); scene.add(ring);
+        addProj(new THREE.Mesh(new THREE.DodecahedronGeometry(0.38), mat(0x1a1a1a, {roughness: 0.4, emissive: 0x300000})), {x, y: 14, z: 0, vy: -13, r: 0.4, ring});
+      }
+      beep(150, 0.3, 'sawtooth', 0.05);
+    } else { b.burst = 5; b.burstT = 0; }
+    b.cd = b.hp < b.max / 2 ? 1.0 : 1.4;
+  }
+  b.pat = (b.pat + 1) % 3; b.throwT = 0.35;
+  beep(220, 0.08, 'sawtooth', 0.03);
+}
+function bossBurstShot(b) {
+  const [hx, hy, hz] = bossHand(b);
+  const v = aimVel(hx, hy, hz, R.x + R.vx * 0.4, b.type === 'ginger' ? 26 : 24);
+  if (b.type === 'ginger') addProj(makeGumdrop(), {x: hx, y: hy, z: hz, vx: v.x, vy: v.y, vz: v.z, r: 0.35});
+  else addBall({x: hx, y: hy, z: hz, vx: v.x, vy: v.y, vz: v.z, r: 0.45});
+  b.throwT = 0.15; beep(260, 0.05, 'square', 0.03);
+}
+function updateBoss(dt) {
+  const b = boss, bp = b.g.position; b.bt += dt;
+  const dz = b.targetZ - bp.z;
+  bp.z += Math.sign(dz) * Math.min(Math.abs(dz), Math.max(speed, 10) * 1.5 * dt);
+  const arrived = Math.abs(b.targetZ - bp.z) < 0.6;
+  if (b.hit > 0) b.hit -= dt;
+  if (b.throwT > 0) b.throwT -= dt;
+  b.flashMats.forEach(m => m.emissive.setHex(b.hit > 0 ? 0xaa2222 : (m.userData.base || 0)));
+  if (b.type === 'snow') {
+    bp.x = Math.sin(b.bt * 0.7) * 4.5;
+    bp.y = 5.3 + Math.abs(Math.sin(b.bt * 2.2)) * 0.6;
+    b.bi.rotation.z = Math.sin(b.bt * 2.2) * 0.06; b.bi.rotation.y = Math.sin(b.bt * 0.5) * 0.3;
+    b.armL.rotation.z = b.throwT > 0 ? -0.9 : Math.sin(time * 3) * 0.2;
+    b.handBall.visible = b.cd < 0.6 || b.throwT > 0.2;
+  } else if (b.type === 'ginger') {
+    bp.x = Math.sin(b.bt * 1.1) * 5;
+    if (b.jumpT > 0) {
+      b.jumpT -= dt;
+      bp.y = Math.sin((1 - Math.max(0, b.jumpT) / 0.9) * Math.PI) * 4;
+      if (b.jumpT <= 0) {   // 쿵! 착지하면 쿠키 바퀴 굴러옴
+        bp.y = 0; shake = 0.35; beep(80, 0.3, 'sawtooth', 0.07);
+        burst(bp.x, 0.3, bp.z, [0xb5651d, 0xffffff], 20, 6);
+        const vz = 16, vx = (R.x - bp.x) / ((-bp.z) / vz);
+        addProj(makeCookieWheel(), {x: bp.x, y: 0.9, z: bp.z + 1, vx, vz, r: 0.9, hp: 2, ground: true, roll: true});
+      }
+    } else bp.y = Math.abs(Math.sin(b.bt * 5)) * 0.5;
+    b.gi.rotation.z = Math.sin(b.bt * 5) * 0.08;
+    b.armL.rotation.z = b.throwT > 0 ? -0.9 : Math.sin(b.bt * 4) * 0.3;
+  } else {
+    bp.x = Math.sin(b.bt * 0.8) * 5;
+    bp.y += (2.2 + Math.sin(b.bt * 2) * 0.4 - bp.y) * Math.min(1, dt * 3);
+    b.g.rotation.z = Math.sin(b.bt * 1.5) * 0.05;
+    santa.armR.rotation.z = b.throwT > 0 ? -1.4 : Math.sin(b.bt * 3) * 0.3;
+  }
+  if (b.burst > 0 && (b.burstT -= dt) <= 0) { b.burst--; b.burstT = 0.16; bossBurstShot(b); }
+  b.cd -= dt;
+  if (arrived && b.cd <= 0 && b.jumpT <= 0 && b.burst <= 0) bossAttack(b);
+}
+function bossDefeated() {
+  const b = boss, bp = b.g.position;
+  boss = null; shake = 0.6;
+  burst(bp.x, bp.y + 2, bp.z, [0xffffff, 0xe3f2fd, 0xffd54f, 0xff5252], 90, 10);
+  if (b.type === 'evil') {
+    setSantaLook(santa, false); santa.g.scale.setScalar(1); santa.g.rotation.z = 0;
+    santa.phase = 'saved'; santa.t = 0; score += 2000;
+    balls.forEach(x => x.dead = true);
+    showMsg('산타가 원래대로 돌아왔어요! 고마워 루돌프! +2000', 3);
+    melody([523, 659, 784, 1047, 1319], 120);
+  } else {
+    scene.remove(b.g); bossesDone[b.type] = true; score += 1000;
+    showMsg(`${BOSS_NAME[b.type]}을 물리쳤다! +1000`, 3);
+    melody([523, 659, 784, 1047], 120);
+  }
+}
+
+// ================= 업데이트 =================
+function moveDecor(dt) {
+  for (const d of decor) { d.o.position.z += speed * dt; if (d.o.position.z > 15) d.o.position.z -= d.len; }
+  const p = snowGeo.attributes.position.array;
+  for (let i = 0; i < SNOW_N; i++) {
+    p[i*3+1] -= (1.2 + (i % 5) * 0.25) * dt; p[i*3] -= 0.6 * dt; p[i*3+2] += speed * 0.5 * dt;
+    if (p[i*3+1] < 0) p[i*3+1] = 28;
+    if (p[i*3+2] > 12) p[i*3+2] -= 102;
+    if (p[i*3] < -35) p[i*3] += 70;
+  }
+  snowGeo.attributes.position.needsUpdate = true;
+}
+function animRudolph(dt) {
+  const air = R.jy > 0, running = speed > 0.5 && !air;
+  R.run += dt * (running ? 13 : 0);
+  R.legs.forEach((l, i) => l.rotation.z = air ? (i < 2 ? -0.7 : 0.7) : running ? Math.sin(R.run + (i < 2 ? 0 : Math.PI * 0.6) + (i % 2) * 0.5) * 0.7 : l.rotation.z * 0.9);
+  R.g.position.set(R.x, 1.06 + R.jy + (running ? Math.abs(Math.sin(R.run)) * 0.18 : 0), 0);
+  R.g.rotation.z = -R.vx * 0.025;
+  R.g.rotation.y = -R.vx * 0.02;
+  R.ri.rotation.z = running ? Math.sin(R.run * 2) * 0.03 : 0;
+  R.barrel.position.x = 2 - kick * 30;
+  R.noseMat.emissiveIntensity = 0.7 + Math.sin(time * 6) * 0.3;
+  R.g.visible = !(R.inv > 0 && Math.floor(R.inv * 10) % 2);
+}
+
+function update(dt) {
+  time += dt; stateTime += dt;
+  if (msgTimer > 0 && (msgTimer -= dt) <= 0) $('msg').style.opacity = 0;
+  if (shake > 0) shake -= dt;
+  if (kick > 0) kick = Math.max(0, kick - dt);
+
+  // 효과 조각
+  for (const p of parts) { p.vy -= 12 * dt; p.g.position.x += p.vx * dt; p.g.position.y += p.vy * dt; p.g.position.z += (p.vz + speed) * dt; p.life -= dt; if (p.life <= 0) scene.remove(p.g); }
+  parts = parts.filter(p => p.life > 0);
+
+  if (state === 'title') { speed = 8; moveDecor(dt); animRudolph(dt); return; }
+  if (state !== 'play') { speed = 0; animRudolph(dt); updateKids(dt, false); return; }
+
+  // 속도 (산타 앞에서는 천천히 멈춤)
+  const lv = Math.min(1, dist / GOAL);
+  speed = BASE_SPEED + lv * 4;
+  if (santa) {
+    if (santa.phase === 'arrive') speed *= Math.max(0.15, Math.min(1, (-5 - santa.g.position.z) / 18));
+    else if (santa.phase !== 'battle') speed = 0;
+  }
+  if (!boss && !santa) dist += speed * dt;
+
+  // 루돌프 좌우 이동
+  const dir = (held('ArrowRight', 'KeyD') ? 1 : 0) - (held('ArrowLeft', 'KeyA') ? 1 : 0);
+  R.vx += (dir * 11 - R.vx) * Math.min(1, dt * 10);
+  R.x = Math.max(-ROAD, Math.min(ROAD, R.x + R.vx * dt));
+  if (R.inv > 0) R.inv -= dt;
+  moveDecor(dt); animRudolph(dt);
+
+  // 대포: 마우스 왼쪽 클릭 (누를 때 한 발, 1.5초 기다림)
+  shootCd -= dt;
+  const fire = held('Fire');
+  if (fire && !firePrev && shootCd <= 0) {
+    const gft = makeGift(0.5); gft.position.set(R.x, 2.05 + R.jy, -1.1); scene.add(gft);
+    shots.push({g: gft});
+    shootCd = SHOOT_WAIT; kick = 0.2; beep(660, 0.08, 'square', 0.04);
+  }
+  firePrev = fire;
+
+  // 점프: Space (땅에 있을 때만)
+  const jump = held('Space', 'ArrowUp', 'KeyW');
+  if (jump && !jumpPrev && R.jy <= 0) { R.jvy = 9.5; beep(520, 0.08, 'triangle', 0.04); }
+  jumpPrev = jump;
+  R.jvy -= 24 * dt;
+  R.jy = Math.max(0, R.jy + R.jvy * dt);
+  if (R.jy === 0 && R.jvy < 0) R.jvy = 0;
+
+  // 선물 배달 (X)
+  const xk = held('KeyX');
+  if (xk && !xPrev) {
+    let best = null, bd = 1e9;
+    for (const h of houses) {
+      const z = h.g.position.z;
+      if (h.done || h.aimed || z < -24 || z > 4) continue;
+      const d = Math.abs(z + 9); if (d < bd) { bd = d; best = h; }
+    }
+    if (best) {
+      best.aimed = true;
+      const gft = makeGift(0.5); gft.position.set(R.x, 2.05, -1); scene.add(gft);
+      flyGifts.push({g: gft, h: best, sx: R.x, sy: 2.05, sz: -1, t: 0, T: 0.8});
+      beep(440, 0.06, 'triangle', 0.05);
+    } else showMsg('근처에 선물 받을 집이 없어요!', 1.2);
+  }
+  xPrev = xk;
+
+  // 생성
+  if ((!santa || santa.phase === 'battle') && (nextCarrot -= dt) <= 0) {
+    const c = makeCarrot(); c.position.set(rand(-5.5, 5.5), 1.1, -110); scene.add(c);
+    carrots.push({g: c}); nextCarrot = rand(4, 7);
+  }
+  if (!santa) {
+    if ((nextHouse -= speed * dt) <= 0) { houses.push(makeHouse(Math.random() < 0.5 ? -1 : 1, -115)); nextHouse = rand(18, 34); }
+    if (!boss && (nextKids -= dt) <= 0) { kidPairs.push(makeKidPair(-115)); nextKids = rand(5, 8); }
+    if (!boss && (nextBall -= dt) <= 0) {
+      // 절반쯤은 루돌프가 있는 곳(벽 옆이라도)을 노리고 굴러옴
+      const big = Math.random() < 0.18, x0 = rand(-ROAD - 0.6, ROAD + 0.6);
+      const vz = big ? rand(5, 9) : rand(10, 16) + lv * 6;
+      const vx = Math.random() < 0.5 ? (R.x - x0) / (110 / (vz + speed)) : 0;
+      if (big) addBall({x: x0, y: 1.1, z: -110, vx, vz, r: 1.1, big: true, world: true});
+      else addBall({x: x0, y: rand(0.7, 2.0), z: -110, vx, vz, r: 0.45, world: true});
+      nextBall = Math.max(0.45, 1.0 - lv * 0.5) + rand(0, 0.4);
+    }
+    for (const ty of ['ginger', 'snow']) if (!boss && !bossesDone[ty] && dist >= BOSS_AT[ty]) spawnBoss(ty);
+  }
+
+  // 세상 움직이기
+  const mv = speed * dt;
+  for (const h of houses) h.g.position.z += mv;
+  houses = houses.filter(h => { if (h.g.position.z > 20) { scene.remove(h.g); return false; } return true; });
+  for (const c of carrots) {
+    c.g.position.z += mv; c.g.rotation.y += dt * 2.5; c.g.position.y = 1.1 + Math.sin(time * 3 + c.g.position.x) * 0.25;
+    if (Math.abs(c.g.position.x - R.x) < 1.2 && Math.abs(c.g.position.z) < 1.3) {
+      c.dead = true; burst(c.g.position.x, 1.2, 0, [0xff9800, 0x66bb6a, 0xffffff], 16);
+      if (lives < MAX_LIVES) { lives++; showMsg('당근 냠냠! ❤ 회복!'); } else { score += 50; showMsg('당근 냠냠! 하트가 가득해서 +50'); }
+      melody([659, 880], 80);
+    }
+    if (c.g.position.z > 15) c.dead = true;
+    if (c.dead) scene.remove(c.g);
+  }
+  carrots = carrots.filter(c => !c.dead);
+  updateKids(dt, true);
+
+  // 날아가는 배달 선물
+  for (const f of flyGifts) {
+    f.t += dt; f.sz += mv;
+    const u = Math.min(1, f.t / f.T), tp = f.h.g.position.clone().add(f.h.chim);
+    f.g.position.set(f.sx + (tp.x - f.sx) * u, f.sy + (tp.y - f.sy) * u + Math.sin(u * Math.PI) * 3, f.sz + (tp.z - f.sz) * u);
+    f.g.rotation.x += dt * 8; f.g.rotation.y += dt * 5;
+    if (u >= 1) {
+      f.dead = true; scene.remove(f.g);
+      f.h.done = true; f.h.winMat.color.setHex(0xffe082); f.h.winMat.emissive.setHex(0xffb300); f.h.winMat.emissiveIntensity = 1;
+      delivered++; score += 100;
+      burst(tp.x, tp.y, tp.z, [0xffd54f, 0xff8a80, 0xffffff], 20);
+      melody([784, 988, 1175], 70);
+      if (delivered % 5 === 0) showMsg(`선물 ${delivered}개 배달 완료! 🎁`);
+    }
+  }
+  flyGifts = flyGifts.filter(f => !f.dead);
+
+  // 괴물
+  if (boss) updateBoss(dt);
+
+  // 산타 → 악마 산타
+  if (!santa && !boss && dist >= GOAL) {
+    santa = makeSanta(); santa.g.position.set(0, 0, -110);
+    showMsg('산타가 보인다! 산타에게 달려가!', 3);
+  }
+  if (santa) {
+    const sp = santa.g.position; santa.t += dt;
+    if (santa.phase === 'arrive') {
+      sp.z += mv; santa.armR.rotation.z = Math.sin(time * 6) * 0.4;
+      if (sp.z >= -5) { sp.z = -5; santa.phase = 'wait'; showMsg('산타 앞으로 가요!', 2); }
+    } else if (santa.phase === 'wait') {
+      santa.armR.rotation.z = Math.sin(time * 6) * 0.4;
+      if (Math.abs(R.x - sp.x) < 2.6) { santa.phase = 'transform'; santa.t = 0; showMsg('산타...? 뭔가 이상해!', 2); beep(90, 1.2, 'sawtooth', 0.06); }
+    } else if (santa.phase === 'transform') {
+      sp.x = Math.sin(santa.t * 70) * 0.15;
+      setSantaLook(santa, Math.floor(santa.t * (4 + santa.t * 8)) % 2 === 1);
+      shake = 0.15;
+      if (santa.t >= 2) { sp.x = 0; startEvilBattle(); }
+    } else if (santa.phase === 'saved') {
+      sp.x += -sp.x * Math.min(1, dt * 3); sp.y += -sp.y * Math.min(1, dt * 3); sp.z += (-6 - sp.z) * Math.min(1, dt * 3);
+      santa.armR.rotation.z = Math.sin(time * 6) * 0.4;
+      if (santa.t > 2.8) { winGame(); return; }
+    }
+  }
+
+  // 눈덩이
+  for (const b of balls) {
+    if (b.arc) {
+      b.t += dt; const u = b.t / b.T;
+      b.s.position.x = b.x0 + (b.x1 - b.x0) * u;
+      b.s.position.y = b.y0 + (b.y1 - b.y0) * u + 4 * b.h * u * (1 - u);
+      b.s.position.z += mv;
+      if (u >= 1) { b.dead = true; burst(b.s.position.x, b.s.position.y, b.s.position.z, [0xffffff], 6, 2); }
+    } else {
+      b.s.position.x += b.vx * dt; b.s.position.y += b.vy * dt; b.s.position.z += (b.vz + (b.world ? speed : 0)) * dt;
+      if (b.ground) b.s.position.y = Math.max(b.r, b.s.position.y);
+      else if (b.s.position.y < 0.3) { b.dead = true; burst(b.s.position.x, 0.3, b.s.position.z, b.ring ? [0x222222, 0xff5722] : [0xffffff], 6, 2); }
+    }
+    if (b.sprite) {
+      b.s.material.rotation += b.spin * dt;
+      if (b.flash > 0) { b.flash -= dt; b.s.material.color.setHex(0xff9a9a); } else b.s.material.color.setHex(0xffffff);
+    } else if (b.roll) b.s.rotation.x -= (b.vz + (b.world ? speed : 0)) * dt / b.r;
+    else { b.s.rotation.x += b.spin * dt; b.s.rotation.y += b.spin * 0.7 * dt; }
+    const p = b.s.position;
+    if (!b.dead && Math.hypot(p.x - R.x, p.y - 1.2 - R.jy, p.z) < b.r + 0.75) { b.dead = true; hitRudolph(); }
+    if (p.z > 14 || p.z < -130) b.dead = true;
+  }
+
+  // 대포 선물
+  for (const s of shots) {
+    const p = s.g.position; p.z -= 42 * dt; s.g.rotation.x -= dt * 10; s.g.rotation.y += dt * 4;
+    if (p.z < -110) s.dead = true;
+    for (const b of balls) {
+      if (b.dead || s.dead) continue;
+      if (p.distanceTo(b.s.position) < b.r + 0.45) {
+        s.dead = true; b.hp--; b.flash = 0.15;
+        if (b.hp > 0) { if (b.sprite) b.s.material.map = SNOW_TEX[Math.min(2, 3 - b.hp)]; burst(p.x, p.y, p.z, [0xffffff, 0xbbdefb], 6, 3); beep(500, 0.05, 'square', 0.03); }
+        else { b.dead = true; score += b.ground ? 30 : 10; burst(b.s.position.x, b.s.position.y, b.s.position.z, [0xffffff, 0xbbdefb], 12, 4); beep(880, 0.05, 'square', 0.03); }
+      }
+    }
+    if (!s.dead && boss) {
+      const bp = boss.g.position, sc = boss.sc;
+      for (const [px, py, pr] of boss.parts) {
+        if (Math.hypot(p.x - (bp.x + px * sc), p.y - (bp.y + py * sc), p.z - bp.z) < pr * sc + 0.4) {
+          s.dead = true; boss.hp--; boss.hit = 0.15; score += 5;
+          burst(p.x, p.y, p.z, [0xffd54f, 0xff5252, 0xffffff], 8, 4);
+          beep(330, 0.06, 'square', 0.04);
+          if (boss.hp <= 0) bossDefeated();
+          break;
+        }
+      }
+    }
+    if (s.dead) scene.remove(s.g);
+  }
+  shots = shots.filter(s => !s.dead);
+  balls = balls.filter(b => { if (b.dead) { scene.remove(b.s); if (b.sprite) b.s.material.dispose(); if (b.ring) scene.remove(b.ring); } return !b.dead; });
+}
+
+function updateKids(dt, canThrow) {
+  const mv = speed * dt;
+  for (const k of kidPairs) {
+    k.g.position.z += mv;
+    const z = k.g.position.z;
+    k.kids.forEach(kid => {
+      kid.bob += dt * 3;
+      kid.g.position.y = Math.abs(Math.sin(kid.bob)) * 0.08;
+      if (kid.throwT > 0) kid.throwT -= dt;
+      kid.arm.rotation.x = kid.throwT > 0.18 ? 2.5 : kid.throwT > 0 ? -1.0 : kid.arm.rotation.x * 0.85;
+    });
+    if (canThrow && !santa && z > -45 && z < -6) {
+      k.timer -= dt;
+      if (k.timer <= 0) {
+        const from = k.kids[k.turn], s = k.turn === 0 ? -1 : 1;
+        from.throwT = 0.36;
+        setTimeout(() => {
+          if (state !== 'play' || !kidPairs.includes(k)) return;
+          const zz = k.g.position.z;
+          const b = addBall({x: s * 9.6, y: 1.9, z: zz, r: 0.38, arc: true, t: 0});
+          // 던지는 속도가 매번 달라요: 빠른 직구 ~ 느린 포물선
+          const T = rand(0.5, 1.7);
+          Object.assign(b, {x0: s * 9.6, x1: -s * 9.6, y0: 1.9, y1: 1.7, h: 0.08 + (T - 0.5) * 0.3, T});
+          beep(300, 0.04, 'triangle', 0.02);
+        }, 180);
+        k.turn = 1 - k.turn; k.timer = rand(0.8, 2.6);
+      }
+    }
+    if (z > 20) { scene.remove(k.g); k.dead = true; }
+  }
+  kidPairs = kidPairs.filter(k => !k.dead);
+}
+
+function winGame() {
+  state = 'win'; score += lives * 500;
+  burst(0, 3, -5, [0xffd54f, 0xff5252, 0x69f0ae, 0xffffff], 80, 8);
+  melody([523, 659, 784, 1047, 784, 1047], 140);
+  showPanel(`<h1 style="color:#ffd54f">🎄 메리 크리스마스! 🎄</h1><p>악마 산타를 물리치고 진짜 산타를 구했어요!</p><p>최종 점수 ${score} · 배달한 선물 ${delivered}개</p><p>남은 하트 보너스 +${lives * 500}</p><div class="go">Enter 또는 Space 를 눌러 다시 하기</div>`);
+}
+
+// ================= 화면 정보 =================
+function updateHUD() {
+  $('hearts').textContent = '❤'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, MAX_LIVES - lives));
+  $('score').textContent = score;
+  $('deliv').textContent = delivered;
+  const ready = Math.max(0, Math.min(1, 1 - shootCd / SHOOT_WAIT));
+  $('cannonFill').style.width = ready * 100 + '%';
+  $('cannonFill').style.background = ready >= 1 ? '#69f0ae' : '#ffb74d';
+  $('cannonTxt').textContent = ready >= 1 ? '준비!' : '장전 중';
+  const pr = Math.min(1, dist / GOAL) * 100;
+  $('progFill').style.width = pr + '%'; $('progDot').style.left = pr + '%';
+  $('progBoss').style.left = (BOSS_AT.snow / GOAL * 100) + '%'; $('progBoss').textContent = bossesDone.snow ? '✔' : '☃';
+  $('progGinger').style.left = (BOSS_AT.ginger / GOAL * 100) + '%'; $('progGinger').textContent = bossesDone.ginger ? '✔' : '🍪';
+  $('bossBox').style.display = boss ? 'block' : 'none';
+  if (boss) { $('bossName').textContent = BOSS_NAME[boss.type]; $('bossFill').style.width = (boss.hp / boss.max * 100) + '%'; }
+  $('hud').style.visibility = state === 'title' ? 'hidden' : 'visible';
+}
+
+// ================= 반복 =================
+let last = 0;
+function loop(now) {
+  const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+  last = now;
+  update(dt);
+  camX += (R.x * 0.55 - camX) * Math.min(1, dt * 5);
+  const sh = shake > 0 ? shake * 0.6 : 0;
+  camera.position.set(camX + rand(-sh, sh), 5.6 + rand(-sh, sh), 9.5);
+  camera.lookAt(camX * 0.8, 1.2, -14);
+  renderer.render(scene, camera);
+  updateHUD();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
