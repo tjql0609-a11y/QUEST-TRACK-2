@@ -60,6 +60,7 @@
   <div id="hud">
     <div class="tl">
       <div id="hearts">❤❤❤❤❤</div>
+      <div id="rowDash" style="display:none">대쉬 <span class="bar"><i id="dashFill"></i></span><span id="dashTxt">준비!</span></div>
       <div id="rowCoin">코인 🪙 <span id="coins">0</span></div>
       <div>점수 <span id="score">0</span></div>
       <div id="rowDeliv">배달 🎁 <span id="deliv">0</span></div>
@@ -99,12 +100,17 @@ const SHOP = {
   breakOne: {name: '💥 큰 눈덩이 한 방', desc: '큰 눈덩이를 1번만 맞혀도 깨져요', max: 1, price: [10]},
   reduce:   {name: '🧤 데미지 줄이기',  desc: '큰 눈덩이 데미지 ❤2 → ❤1',     max: 1, price: [12]},
   shield:   {name: '🛡 보호막',         desc: '게임 시작 때 공격을 막아 주는 보호막 +1개', max: 3, price: [5, 10, 15]},
+  dash:     {name: '💨 대쉬',           desc: 'Shift 로 1.5초 빨리 달리기 + 무적 (2단계: 충전 8→5초)', max: 2, price: [8, 14]},
+  crit:     {name: '⚡ 치명타',         desc: '대포가 확률로 2배 데미지 (15% → 25% → 35%)', max: 3, price: [6, 12, 18]},
 };
+const CRIT_RATE = [0, 0.15, 0.25, 0.35];
+const DASH_TIME = 1.5, DASH_CD = [0, 8, 5];
+const ARMY_AT = [300, 800, 1350];   // 작은 진저브레드 군단이 몰려오는 거리
 const SAVE_KEY = 'rudolph-gift-save';
-let SAVE = {coins: 0, upg: {breakOne: 0, reduce: 0, shield: 0}};
+let SAVE = {coins: 0, upg: {breakOne: 0, reduce: 0, shield: 0, dash: 0, crit: 0}};
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) SAVE = {coins: s.coins | 0, upg: Object.assign(SAVE.upg, s.upg)}; } catch (e) {}
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) {} }
-let coinT = 0, coinsRun = 0, shields = 0;
+let coinT = 0, coinsRun = 0, shields = 0, dashT = 0, dashCd = 0, minis = [], armyDone = 0;
 const HELP_HEAL_NEED = 3; // 루돌프 모드: 쿠키 3개를 받아야 하트 1개 회복
 const SHOOT_WAIT = 1.5;   // 대포 한 번 쏘면 1.5초 기다리기
 const MAX_LIVES = 5;
@@ -542,7 +548,7 @@ let helpCookies = [];   // 루돌프 모드에서 아이들이 던져 주는 쿠
 
 // ================= 입력 =================
 const keys = {};
-const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyR', 'KeyA', 'KeyD', 'KeyE', 'Enter'];
+const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyR', 'KeyA', 'KeyD', 'KeyE', 'Enter', 'ShiftLeft', 'ShiftRight'];
 addEventListener('keydown', e => {
   if (GAME_KEYS.includes(e.code)) e.preventDefault();
   keys[e.code] = true;
@@ -644,6 +650,8 @@ function clearWorld() {
   [...balls, ...shots, ...flyGifts, ...carrots, ...houses, ...parts].forEach(o => { scene.remove(o.g || o.s); if (o.ring) scene.remove(o.ring); });
   if (boss) scene.remove(boss.g);
   if (santa) scene.remove(santa.g);
+  minis.forEach(m => scene.remove(m.g)); minis = []; dashT = 0;
+  camera.fov = 60; camera.updateProjectionMatrix();
   kidBalls.forEach(b => scene.remove(b.s));
   helpCookies.forEach(c => { scene.remove(c.s); scene.remove(c.ring); }); helpCookies = []; helpCookieBits = 0;
   balls = []; shots = []; flyGifts = []; carrots = []; houses = []; parts = []; kidBalls = [];
@@ -661,7 +669,7 @@ function showTitle() {
     <p class="lbl">난이도</p><div class="row">${db}</div>
     <p class="lbl">모드를 골라 시작해요</p>
     <div class="row">
-      <button class="mode" data-mode="rudolph">🦌 루돌프 모드<small>눈덩이를 피하고 괴물을 물리치며 산타에게!</small><small>←→ 이동 · 클릭 대포 · Space 점프 · R 배달</small></button>
+      <button class="mode" data-mode="rudolph">🦌 루돌프 모드<small>눈덩이를 피하고 괴물을 물리치며 산타에게!</small><small>←→ 이동 · 클릭 대포 · Space 점프 · R 배달${SAVE.upg.dash ? ' · Shift 대쉬' : ''}</small></button>
       <button class="mode" data-mode="kid">🧒 아이로 체험<small>루돌프를 눈덩이로 맞히면 +${KID_HIT_SCORE}<br>쿠키를 주면 루돌프 ❤ 회복 +${COOKIE_SCORE}<br>괴물이 나오면 쿠키로 공격해 루돌프를 도와요!</small><small>길가 눈 요새에서 · 클릭 눈덩이 · 오른쪽 클릭(E) 쿠키</small></button>
     </div>
     <p class="tip">큰 눈덩이는 ${SAVE.upg.breakOne ? 1 : 2}번 맞혀야 깨지고 맞으면 ❤${BIG_DMG - SAVE.upg.reduce} · 5초 버티면 🪙1 (가진 코인 ${SAVE.coins}) · 🥕 당근 = ❤ 회복 · 🍪 진저브래드와 ☃ 눈사람 괴물 조심!</p>
@@ -701,7 +709,7 @@ function startGame(force) {
   speed = BASE_SPEED; dist = 0; score = 0; lives = MAX_LIVES; delivered = 0;
   shootCd = 0; firePrev = true; jumpPrev = true; xPrev = true; cookiePrev = true; bossesDone = {};
   aimClick = null; cookieClick = null;
-  coinT = 0; coinsRun = 0; shields = mode === 'rudolph' ? SAVE.upg.shield : 0;
+  coinT = 0; coinsRun = 0; shields = mode === 'rudolph' ? SAVE.upg.shield : 0; dashT = 0; dashCd = 0; armyDone = 0;
   const kid = mode === 'kid';
   P.g.visible = P.fort.visible = kid;
   P.arms.forEach(a => a.rotation.set(0, 0, 0)); P.cookie.visible = true;
@@ -742,6 +750,7 @@ function burst(x, y, z, colors, n = 14, sp = 5) {
 }
 function hitRudolph(dmg = 1) {
   if (R.inv > 0 || state !== 'play') return;
+  if (mode === 'rudolph' && dashT > 0) { burst(R.x, 1.5 + R.jy, R.z - 1, [0xb3e5fc, 0xffffff], 8, 4); return; }   // 대쉬 중엔 무적: 부딪힌 것이 부서짐
   if (mode === 'rudolph' && shields > 0) {   // 보호막이 대신 막아 줌
     shields--; R.inv = 1.0; shake = 0.2;
     burst(R.x, 1.5 + R.jy, R.z, [0x4fc3f7, 0xb3e5fc, 0xffffff], 20, 5);
@@ -960,6 +969,18 @@ function update(dt) {
     if (santa.phase === 'arrive') speed *= Math.max(0.15, Math.min(1, (-5 - santa.g.position.z) / 18));
     else if (santa.phase !== 'battle' && !flying) speed = 0;
   }
+  // 대쉬: Shift (상점에서 사야 써요)
+  dashCd -= dt;
+  if (dashT > 0) {
+    dashT -= dt;
+    if (!santa) speed *= 1.9;
+    if (Math.random() < 0.6) burst(R.x + rand(-0.5, 0.5), rand(0.6, 2), R.z + 1.2, [0xb3e5fc, 0xffffff], 1, 1.5);
+  } else if (SAVE.upg.dash && ctrl && held('ShiftLeft', 'ShiftRight') && dashCd <= 0) {
+    dashT = DASH_TIME; dashCd = DASH_CD[SAVE.upg.dash] + DASH_TIME;
+    melody([523, 784, 1047], 45); showMsg('💨 대쉬! 잠깐 동안 무적!', 1);
+  }
+  const fov = dashT > 0 ? 72 : 60;
+  if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 8); camera.updateProjectionMatrix(); }
   if (!boss && !santa) dist += speed * dt;
 
   // 루돌프 좌우 이동
@@ -1025,6 +1046,7 @@ function update(dt) {
       nextBall = (Math.max(0.45, 1.0 - lv * 0.5) + rand(0, 0.4)) * D.spawn;
     }
     for (const ty of ['ginger', 'snow']) if (!boss && !bossesDone[ty] && dist >= BOSS_AT[ty]) spawnBoss(ty);
+    if (!boss && armyDone < ARMY_AT.length && dist >= ARMY_AT[armyDone]) { spawnArmy(); armyDone++; }
   }
 
   // 세상 움직이기
@@ -1117,7 +1139,50 @@ function update(dt) {
     }
   }
 
+  updateArmy(dt, mv);
   updateProjectiles(dt, mv);
+}
+
+// ================= 작은 진저브레드 군단 =================
+function spawnArmy() {
+  const n = Math.round(6 / D.spawn), cols = 3;
+  for (let i = 0; i < n; i++) {
+    const m = makeGinger(); m.g.scale.setScalar(0.38);
+    const row = Math.floor(i / cols), col = i % cols;
+    m.g.position.set((col - 1) * 3.6 + rand(-0.6, 0.6), 0, -78 - row * 6 + rand(-1, 1));
+    scene.add(m.g);
+    minis.push({g: m.g, gi: m.gi, armL: m.armL, t: rand(0, 6), vz: rand(3.5, 5.5), hit: 0});
+  }
+  showMsg('🍪 작은 진저브레드 군단이 몰려와요! 대포로 막거나 점프로 넘어요!', 2.2);
+  melody([330, 392, 330, 262], 90);
+}
+function updateArmy(dt, mv) {
+  for (const m of minis) {
+    m.t += dt;
+    const p = m.g.position;
+    p.z += mv + m.vz * dt;
+    if (p.z > -25) p.x += Math.sign(R.x - p.x) * Math.min(Math.abs(R.x - p.x), 2.2 * dt);   // 가까워지면 루돌프 쪽으로
+    p.y = Math.abs(Math.sin(m.t * 9)) * 0.35;
+    m.gi.rotation.z = Math.sin(m.t * 9) * 0.25;
+    // 대포 선물에 맞으면 (선물이 터지면서 주변도 함께)
+    for (const s of shots) {
+      if (s.dead) continue;
+      const sp = s.g.position;
+      if (Math.hypot(sp.x - p.x, sp.z - p.z) < 1.1 && sp.y < 2.5) {
+        s.dead = true;
+        for (const o of minis) if (!o.dead && Math.hypot(o.g.position.x - sp.x, o.g.position.z - sp.z) < 2.0) {
+          o.dead = true; score += 15;
+          burst(o.g.position.x, 0.9, o.g.position.z, [0xb5651d, 0xffffff, 0xff5252], 10, 4);
+        }
+        beep(700, 0.06, 'square', 0.04);
+        break;
+      }
+    }
+    if (m.dead) continue;
+    if (Math.abs(p.z - R.z) < 0.9 && Math.abs(p.x - R.x) < 1.1 && R.jy < 1.1) { m.dead = true; burst(p.x, 0.9, p.z, [0xb5651d, 0xffffff], 8, 3); hitRudolph(1); }
+    if (p.z > 12) m.dead = true;
+  }
+  minis = minis.filter(m => { if (m.dead) scene.remove(m.g); return !m.dead; });
 }
 
 // 날아다니는 것들: 눈덩이 · 괴물 공격 · 루돌프 대포
@@ -1151,7 +1216,7 @@ function updateProjectiles(dt, mv) {
     for (const b of balls) {
       if (b.dead || s.dead) continue;
       if (p.distanceTo(b.s.position) < b.r + 0.45) {
-        s.dead = true; b.hp--; b.flash = 0.15;
+        s.dead = true; b.hp -= Math.random() < CRIT_RATE[SAVE.upg.crit] ? 2 : 1; b.flash = 0.15;
         if (b.hp > 0) { if (b.sprite) b.s.material.map = SNOW_TEX[2]; burst(p.x, p.y, p.z, [0xffffff, 0xbbdefb], 6, 3); beep(500, 0.05, 'square', 0.03); }
         else { b.dead = true; score += b.ground ? 30 : 10; burst(b.s.position.x, b.s.position.y, b.s.position.z, [0xffffff, 0xbbdefb], 12, 4); beep(880, 0.05, 'square', 0.03); }
       }
@@ -1160,9 +1225,10 @@ function updateProjectiles(dt, mv) {
       const bp = boss.g.position, sc = boss.sc;
       for (const [px, py, pr] of boss.parts) {
         if (Math.hypot(p.x - (bp.x + px * sc), p.y - (bp.y + py * sc), p.z - bp.z) < pr * sc + 0.4) {
-          s.dead = true; boss.hp--; boss.hit = 0.15; score += 5;
-          burst(p.x, p.y, p.z, [0xffd54f, 0xff5252, 0xffffff], 8, 4);
-          beep(330, 0.06, 'square', 0.04);
+          const crit = Math.random() < CRIT_RATE[SAVE.upg.crit];
+          s.dead = true; boss.hp -= crit ? 2 : 1; boss.hit = 0.15; score += crit ? 15 : 5;
+          burst(p.x, p.y, p.z, crit ? [0xffeb3b, 0xffffff, 0xff9800] : [0xffd54f, 0xff5252, 0xffffff], crit ? 22 : 8, crit ? 7 : 4);
+          if (crit) { showMsg('⚡ 치명타! 데미지 ×2', 0.9); shake = 0.25; beep(990, 0.1, 'sawtooth', 0.05); } else beep(330, 0.06, 'square', 0.04);
           if (boss.hp <= 0) bossDefeated();
           break;
         }
@@ -1440,6 +1506,13 @@ function updateHUD() {
   const kid = mode === 'kid';
   $('hearts').innerHTML = (kid ? '🦌 ' : '') + '❤'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, MAX_LIVES - lives)) + (!kid && shields > 0 ? `<span class="sh">🛡×${shields}</span>` : '');
   $('rowCoin').style.display = kid ? 'none' : '';
+  $('rowDash').style.display = !kid && SAVE.upg.dash ? '' : 'none';
+  if (SAVE.upg.dash) {
+    const dr = dashT > 0 ? dashT / DASH_TIME : Math.max(0, Math.min(1, 1 - dashCd / DASH_CD[SAVE.upg.dash]));
+    $('dashFill').style.width = dr * 100 + '%';
+    $('dashFill').style.background = dashT > 0 ? '#4fc3f7' : dr >= 1 ? '#69f0ae' : '#ffb74d';
+    $('dashTxt').textContent = dashT > 0 ? '💨 대쉬 중!' : dr >= 1 ? '준비! (Shift)' : '충전 중';
+  }
   $('coins').textContent = SAVE.coins;
   shieldBall.visible = !kid && shields > 0 && state === 'play';
   shieldBall.position.set(R.x, 1.3 + R.jy, R.z);
