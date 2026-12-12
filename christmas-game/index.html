@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>루돌프의 선물 대작전 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;background:#070b1f;overflow:hidden;font-family:"Malgun Gothic",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
   #wrap{position:fixed;inset:0}
@@ -11,6 +13,11 @@
   #hud{position:absolute;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.7)}
   .tl{position:absolute;left:18px;top:12px;font-weight:bold;font-size:18px;line-height:1.7}
   #hearts{font-size:26px;letter-spacing:2px;color:#ff5252}
+  #hearts .sh{color:#4fc3f7;font-size:22px;margin-left:6px}
+  #panel .shop{margin-top:16px;padding:12px 16px;border-radius:16px;background:rgba(255,213,79,.12);border:2px solid rgba(255,213,79,.5)}
+  #panel .shop h3{margin:0 0 8px;color:#ffd54f;font-size:clamp(17px,2.4vw,22px)}
+  #panel button.buy{width:min(230px,80vw);padding:10px 12px}
+  #panel button.buy:disabled{opacity:.45;cursor:default}
   .bar{display:inline-block;width:110px;height:12px;background:rgba(255,255,255,.25);border-radius:6px;vertical-align:middle;overflow:hidden;margin:0 6px}
   .bar i{display:block;height:100%;width:100%;background:#69f0ae}
   #prog{position:absolute;left:50%;top:26px;transform:translateX(-50%);width:min(380px,46vw);height:8px;background:rgba(255,255,255,.25);border-radius:4px}
@@ -24,10 +31,24 @@
   #msg{position:absolute;left:0;right:0;top:130px;text-align:center;font-size:clamp(18px,3vw,28px);font-weight:bold;color:#fff59d;transition:opacity .4s;opacity:0;padding:0 16px}
   #flash{position:absolute;inset:0;background:radial-gradient(transparent 45%,rgba(255,0,0,.6));opacity:0;transition:opacity .3s}
   #panel{position:absolute;inset:0;background:rgba(5,10,35,.66);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:auto;padding:16px;color:#fff}
-  #panel h1{font-size:clamp(30px,6vw,56px);margin:0 0 18px;text-shadow:0 4px 0 #000}
+  #panel h1{font-family:"Nanum Pen Script",cursive;font-weight:normal;font-size:clamp(44px,8.5vw,84px);line-height:1.05;margin:0 0 14px;text-shadow:0 4px 0 #000}
   #panel p{margin:6px 0;font-size:clamp(14px,2.2vw,20px)}
   #panel .go{margin-top:26px;font-size:clamp(18px,2.6vw,24px);color:#fff59d;font-weight:bold;animation:blink 1.2s infinite}
   @keyframes blink{50%{opacity:.35}}
+  #panel .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:6px 0}
+  #panel button{font-family:inherit;font-size:clamp(15px,2.2vw,20px);font-weight:bold;padding:10px 20px;border-radius:14px;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+  #panel button:hover{background:rgba(255,255,255,.25)}
+  #panel button[data-diff]{min-width:100px;border-color:transparent;box-shadow:inset 0 0 0 100px rgba(10,15,40,.38);text-shadow:0 1px 2px rgba(0,0,0,.8)}
+  #panel button[data-diff]:hover{box-shadow:inset 0 0 0 100px rgba(10,15,40,.15)}
+  #panel button[data-diff].on{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35),0 0 18px rgba(255,255,255,.4)}
+  #panel button[data-diff="easy"]{background:#43a047}
+  #panel button[data-diff="normal"]{background:#fdd835;color:#3e2723;text-shadow:none}
+  #panel button[data-diff="hard"]{background:#e53935}
+  #panel button[data-diff="hell"]{background:#7b1fa2}
+  #panel button.mode{width:min(300px,80vw);padding:16px}
+  #panel button small{display:block;font-weight:normal;font-size:.72em;opacity:.9;margin-top:5px}
+  #panel .lbl{margin-top:14px;opacity:.85}
+  #panel .tip{font-size:clamp(12px,1.7vw,15px);opacity:.8}
   #touch{position:absolute;left:0;right:0;bottom:0;display:none;justify-content:space-between;align-items:flex-end;padding:14px;pointer-events:none}
   #touch div{display:flex;gap:10px;pointer-events:auto}
   #touch button{width:74px;height:74px;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.15);color:#fff;font-size:16px;border-radius:16px;touch-action:none;font-family:inherit}
@@ -39,9 +60,11 @@
   <div id="hud">
     <div class="tl">
       <div id="hearts">❤❤❤❤❤</div>
+      <div id="rowCoin">코인 🪙 <span id="coins">0</span></div>
       <div>점수 <span id="score">0</span></div>
-      <div>배달 🎁 <span id="deliv">0</span></div>
-      <div>대포<span class="bar"><i id="cannonFill"></i></span><span id="cannonTxt">준비!</span></div>
+      <div id="rowDeliv">배달 🎁 <span id="deliv">0</span></div>
+      <div id="rowTime" style="display:none">남은 시간 <span id="timeLeft">60</span>초</div>
+      <div><span id="cannonLbl">대포</span><span class="bar"><i id="cannonFill"></i></span><span id="cannonTxt">준비!</span></div>
     </div>
     <div id="prog"><div id="progFill"></div><span id="progGinger">🍪</span><span id="progBoss">☃</span><span id="progSanta">🎅</span><div id="progDot"></div></div>
     <div id="bossBox"><span id="bossName"></span><div id="bossBar"><div id="bossFill"></div></div></div>
@@ -51,7 +74,7 @@
   <div id="panel"></div>
   <div id="touch">
     <div><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button></div>
-    <div><button data-k="KeyR">🎁<br>배달</button><button data-k="Space">⤴<br>점프</button><button data-k="Fire">💥<br>대포</button></div>
+    <div><button id="tDeliver" data-k="KeyR">🎁<br>배달</button><button id="tJump" data-k="Space">⤴<br>점프</button><button id="tCookie" data-k="Cookie" style="display:none">🍪<br>쿠키</button><button id="tFire" data-k="Fire">💥<br>대포</button></div>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -68,9 +91,34 @@ const GOAL = 1650;        // 산타까지 거리
 const BOSS_AT = {ginger: 520, snow: 1080};   // 괴물이 나오는 거리
 const BOSS_NAME = {ginger: '진저브래드 괴물', snow: '눈사람 괴물', evil: '😈 악마 산타'};
 const BASE_SPEED = 14;    // 달리는 속도
+const HELP_DMG = 1 / 8;   // 루돌프 모드에서 도와주는 아이 쿠키 = 선물 대포의 ⅛ (아이로 체험에서는 1)
+const COIN_TIME = 5;      // 5초 버틸 때마다 코인 1개 (루돌프 모드)
+const BIG_DMG = 2;        // 큰 눈덩이에 맞으면 하트 2개
+// 상점: 코인으로 사는 강화 (내 컴퓨터 브라우저에 저장돼요)
+const SHOP = {
+  breakOne: {name: '💥 큰 눈덩이 한 방', desc: '큰 눈덩이를 1번만 맞혀도 깨져요', max: 1, price: [10]},
+  reduce:   {name: '🧤 데미지 줄이기',  desc: '큰 눈덩이 데미지 ❤2 → ❤1',     max: 1, price: [12]},
+  shield:   {name: '🛡 보호막',         desc: '게임 시작 때 공격을 막아 주는 보호막 +1개', max: 3, price: [5, 10, 15]},
+};
+const SAVE_KEY = 'rudolph-gift-save';
+let SAVE = {coins: 0, upg: {breakOne: 0, reduce: 0, shield: 0}};
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) SAVE = {coins: s.coins | 0, upg: Object.assign(SAVE.upg, s.upg)}; } catch (e) {}
+function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) {} }
+let coinT = 0, coinsRun = 0, shields = 0;
+const HELP_HEAL_NEED = 3; // 루돌프 모드: 쿠키 3개를 받아야 하트 1개 회복
 const SHOOT_WAIT = 1.5;   // 대포 한 번 쏘면 1.5초 기다리기
 const MAX_LIVES = 5;
 const ROAD = 6.3;         // 루돌프가 움직일 수 있는 좌우 범위
+// 난이도: spawn(눈덩이 나오는 간격) hp(괴물 체력) cd(괴물 공격 간격) rud(아이 체험 때 루돌프 속도) kidTime(아이 체험 시간)
+const DIFF = {
+  easy:   {name: '쉬움',   spawn: 1.4,  hp: 0.7, cd: 1.35, rud: 0.7,  kidTime: 70},
+  normal: {name: '보통',   spawn: 1,    hp: 1,   cd: 1,    rud: 1,    kidTime: 60},
+  hard:   {name: '어려움', spawn: 0.75, hp: 1.3, cd: 0.75, rud: 1.35, kidTime: 50},
+  hell:   {name: 'Hell',   spawn: 0.55, hp: 1.7, cd: 0.55, rud: 1.75, kidTime: 40},
+};
+let diff = 'normal', mode = 'rudolph', D = DIFF.normal;   // mode: 'rudolph' 또는 'kid'
+const KID_HIT_SCORE = 25, COOKIE_SCORE = 30;   // 아이 체험: 눈덩이 맞히면 25점, 쿠키 주면 30점
+const SNOW_WAIT = 0.6, COOKIE_WAIT = 2;
 
 // ================= 기본 3D 장면 =================
 const renderer = new THREE.WebGLRenderer({antialias: true});
@@ -424,9 +472,16 @@ function makeHouse(side, z) {
   [-1.4, 1.4].forEach(wz => { const w = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.0), winMat); w.position.set(face, 2.1, wz); w.rotation.y = rotY; g.add(w); });
   const door = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.6), mat(0x4e342e)); door.position.set(face, 0.8, 0); door.rotation.y = rotY; g.add(door);
   const wreath = torus(0.22, 0.07, mat(0x2e7d32), face - side * 0.03, 1.25, 0); wreath.rotation.y = rotY; g.add(wreath);
+  // 이 집에 사는 아이: 집 앞 눈 요새 뒤에 서서 길 쪽을 봄 (60%는 눈덩이를 던지는 아이)
+  const kid = makeKid(), kz = rand(-1.5, 1.5), fx = -side * 3.9;
+  kid.g.scale.setScalar(1.5); kid.g.position.set(-side * 3.1, 0, kz); kid.g.rotation.y = -side * Math.PI / 2;
+  g.add(kid.g);
+  g.add(box(0.5, 0.7, 1.8, mat(0xf0f5ff, {roughness: 1}), fx, 0.35, kz));
+  for (let i = -1; i <= 1; i++) g.add(sph(0.3, mat(0xffffff, {roughness: 1}), fx, 0.75, kz + i * 0.6));
+  Object.assign(kid, {thrower: Math.random() < 0.6, timer: rand(0.3, 1.5), happy: false});
   g.position.set(side * 13, 0, z);
   scene.add(g);
-  return {g, side, winMat, chim: new THREE.Vector3(cx, 5.75, 1.2), done: false, aimed: false};
+  return {g, side, winMat, kid, chim: new THREE.Vector3(cx, 5.75, 1.2), done: false, aimed: false};
 }
 
 // ================= 눈싸움하는 아이들 =================
@@ -446,47 +501,79 @@ function makeKid() {
     a.add(stick([0, 0, 0], [0, -0.42, 0], 0.07, coat)); a.add(sph(0.08, mat(0xffffff), 0, -0.46, 0));
     g.add(a); arms.push(a);
   });
-  return {g, arm: arms[1], throwT: 0, bob: Math.random() * 6};
+  return {g, arm: arms[1], arms, throwT: 0, bob: Math.random() * 6};
 }
-function makeKidPair(z) {
-  const g = new THREE.Group(); g.position.z = z;
-  const L = makeKid(), R = makeKid();
-  L.g.position.x = -10; L.g.rotation.y = Math.PI / 2;
-  R.g.position.x = 10; R.g.rotation.y = -Math.PI / 2;
-  L.g.scale.setScalar(1.5); R.g.scale.setScalar(1.5);
-  g.add(L.g, R.g);
-  [-1, 1].forEach(s => {   // 눈 요새
-    const w = box(0.5, 0.7, 1.8, mat(0xf0f5ff, {roughness: 1}), s * 9.1, 0.35, 0); g.add(w);
-    for (let i = -1; i <= 1; i++) g.add(sph(0.3, mat(0xffffff, {roughness: 1}), s * 9.1, 0.75, i * 0.6));
-  });
-  scene.add(g);
-  return {g, kids: [L, R], timer: rand(0.3, 1.2), turn: Math.random() < 0.5 ? 0 : 1};
+// 루돌프 얼굴 쿠키 (아이가 왼손에 들고 있다가 루돌프에게 줌)
+function makeRudolphCookie(s = 1) {
+  const g = new THREE.Group();
+  const c = cyl(0.3 * s, 0.3 * s, 0.08 * s, mat(0xc68642, {roughness: 0.85}), 0, 0, 0, 20); c.rotation.x = Math.PI / 2; g.add(c);
+  const rim = torus(0.25 * s, 0.025 * s, mat(0xffffff), 0, 0, 0.04 * s); g.add(rim);
+  g.add(sph(0.075 * s, mat(0xff1744, {emissive: 0xff0000, emissiveIntensity: 0.5}), 0, -0.06 * s, 0.06 * s));
+  g.add(sph(0.035 * s, mat(0x111111), -0.09 * s, 0.07 * s, 0.05 * s)); g.add(sph(0.035 * s, mat(0x111111), 0.09 * s, 0.07 * s, 0.05 * s));
+  [-1, 1].forEach(k => { g.add(stick([k * 0.13 * s, 0.22 * s, 0], [k * 0.24 * s, 0.42 * s, 0], 0.03 * s, mat(0x6d4c41))); });
+  return g;
 }
+// 선물을 받은 집의 아이만 눈싸움을 멈추고 양팔 들고 폴짝폴짝
+function cheerHouseKid(h) {
+  const kid = h.kid; if (!kid || kid.happy) return;
+  kid.happy = true; kid.cookiesLeft = 2; kid.cookieTimer = 0.25;
+  const p = kid.g.getWorldPosition(new THREE.Vector3());
+  burst(p.x, 3, p.z, [0xff4081, 0xffd54f, 0xffffff], 14, 4);
+  if (!(santa && santa.phase === 'fly')) showMsg('선물 받은 집 아이가 신났어요! 🎉', 1.8);
+}
+
+// 아이로 체험: 루돌프 모드 길가에서 눈싸움하던 그 아이 (눈 요새 뒤, 왼손 쿠키, 오른손 눈덩이)
+const KID_X = -10;
+const P = makeKid();
+P.g.scale.setScalar(1.5); P.g.rotation.y = Math.PI / 2; P.g.position.set(KID_X, 0, 0);
+P.arms[1].children[1].visible = false;
+P.cookie = makeRudolphCookie(1.1); P.cookie.position.set(0, -0.5, 0.1); P.arms[1].add(P.cookie);
+P.fort = new THREE.Group();
+P.fort.add(box(0.5, 0.7, 1.8, mat(0xf0f5ff, {roughness: 1}), KID_X + 0.9, 0.35, 0));
+for (let i = -1; i <= 1; i++) P.fort.add(sph(0.3, mat(0xffffff, {roughness: 1}), KID_X + 0.9, 0.75, i * 0.6));
+P.g.visible = P.fort.visible = false;
+scene.add(P.g, P.fort);
+const K = {x: 0, vx: 0, time: 60, snowCd: 0, cookieCd: 0, throwT: 0, cookieT: 0, hits: 0, cookies: 0};
+let kidBalls = [];
+const shieldBall = new THREE.Mesh(new THREE.SphereGeometry(1.7, 24, 16), new THREE.MeshBasicMaterial({color: 0x4fc3f7, transparent: true, opacity: 0.18, depthWrite: false}));
+shieldBall.visible = false; scene.add(shieldBall);
+let helpCookieBits = 0;   // 루돌프 모드에서 받은 쿠키 개수 (3개 모이면 하트 +1)
+let helpCookies = [];   // 루돌프 모드에서 아이들이 던져 주는 쿠키
 
 // ================= 입력 =================
 const keys = {};
-const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyR', 'KeyA', 'KeyD', 'Enter'];
+const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyR', 'KeyA', 'KeyD', 'KeyE', 'Enter'];
 addEventListener('keydown', e => {
   if (GAME_KEYS.includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if ((e.code === 'Enter' || e.code === 'Space') && state !== 'play') startGame();
+  if (e.code === 'Escape' && state !== 'title') showTitle();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 document.querySelectorAll('#touch button').forEach(b => {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; if (state !== 'play') startGame(); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => keys[k] = false));
 });
-panel.addEventListener('pointerdown', () => startGame());
-// 마우스 왼쪽 클릭 = 대포 발사
-// 클릭한 곳을 기억해 두고, 그쪽 방향(좌우·앞)으로 쏨. 높이는 그대로.
-let aimClick = null;
-renderer.domElement.addEventListener('mousedown', e => {
-  if (e.button !== 0) return;
-  const r = renderer.domElement.getBoundingClientRect();
-  aimClick = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-  keys.Fire = true;
+// 처음 화면 · 끝 화면 버튼
+panel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.diff) { diff = b.dataset.diff; showTitle(); }
+  else if (b.dataset.mode) { mode = b.dataset.mode; startGame(true); }
+  else if (b.dataset.act === 'again') startGame(true);
+  else if (b.dataset.act === 'title') showTitle();
+  else if (b.dataset.buy) buyUpgrade(b.dataset.buy);
 });
+// 마우스 왼쪽 클릭 = 대포(루돌프) / 눈덩이(아이), 오른쪽 클릭 = 쿠키(아이)
+// 클릭한 곳을 기억해 두고 그쪽으로 던짐
+let aimClick = null, cookieClick = null;
+renderer.domElement.addEventListener('mousedown', e => {
+  const r = renderer.domElement.getBoundingClientRect();
+  const v = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  if (e.button === 0) { aimClick = v; keys.Fire = true; }
+  if (e.button === 2) { cookieClick = v; keys.Cookie = true; }
+});
+addEventListener('mouseup', e => { if (e.button === 2) keys.Cookie = false; });
 const aimRay = new THREE.Raycaster();
 function aimDir(sx, sz) {   // 대포알이 날아갈 수평 방향 (x, z)
   if (!aimClick) return {x: 0, z: -1};
@@ -497,6 +584,31 @@ function aimDir(sx, sz) {   // 대포알이 날아갈 수평 방향 (x, z)
   if (dz > -1) dz = -1;                                // 뒤로는 못 쏨
   const len = Math.hypot(dx, dz);
   return {x: dx / len, z: dz / len};
+}
+// 아이 체험: 클릭한 곳을 루돌프가 있는 깊이(또는 땅)에서 찾기. 클릭이 없으면 루돌프를 노림
+// 괴물 몸 가운데 위치
+function bossCenter() {
+  const bp = boss.g.position, [px, py] = boss.parts[1];
+  return new THREE.Vector3(bp.x + px * boss.sc, bp.y + py * boss.sc, bp.z);
+}
+function kidTarget(click, cookie) {
+  const rp = new THREE.Vector3(R.x, 1.3 + R.jy, R.z);
+  const cands = [rp]; if (boss) cands.push(bossCenter());
+  if (!click) return cookie && boss ? cands[1] : rp;   // 휴대폰 버튼: 쿠키는 괴물부터 노림
+  aimRay.setFromCamera(click, camera);
+  const o = aimRay.ray.origin, d = aimRay.ray.direction;
+  // 루돌프(또는 괴물)까지와 같은 거리에 세운 벽과 클릭한 방향이 만나는 곳 중 더 가까이 누른 쪽
+  let best = null, bd = 1e9;
+  for (const c of cands) {
+    const n = new THREE.Vector3(c.x - o.x, 0, c.z - o.z).normalize(), dn = d.dot(n);
+    if (dn <= 0.01) continue;
+    const p = o.clone().addScaledVector(d, c.clone().sub(o).dot(n) / dn);
+    const miss = p.distanceTo(c) / c.distanceTo(o);   // 멀리 있을수록 조금 빗나가도 괜찮게
+    if (p.y >= 0.2 && miss < bd) { bd = miss; best = p; }
+  }
+  if (best) { best.y = Math.min(best.y, 9); return best; }
+  if (d.y < -0.01) { const t = -o.y / d.y; return new THREE.Vector3(o.x + d.x * t, 0.2, o.z + d.z * t); }
+  return rp;
 }
 addEventListener('mouseup', e => { if (e.button === 0) keys.Fire = false; });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
@@ -516,29 +628,96 @@ function beep(freq, dur = 0.08, type = 'square', vol = 0.04) {
 const melody = (notes, gap = 110) => notes.forEach((n, i) => setTimeout(() => beep(n, 0.15, 'triangle', 0.06), i * gap));
 
 // ================= 게임 상태 =================
-const R = Object.assign(makeRudolph(), {x: 0, vx: 0, inv: 0, run: 0, jy: 0, jvy: 0});
+const R = Object.assign(makeRudolph(), {x: 0, z: 0, vx: 0, inv: 0, run: 0, jy: 0, jvy: 0, flyY: 0, face: 0, spd: 0, wait: 0, tgt: null});
 let state = 'title', time = 0, stateTime = 0;
 let speed = 0, dist = 0, score = 0, lives = MAX_LIVES, delivered = 0;
-let shootCd = 0, firePrev = true, jumpPrev = true, xPrev = true, kick = 0, shake = 0, camX = 0, msgTimer = 0;
-let balls = [], shots = [], flyGifts = [], carrots = [], houses = [], kidPairs = [], parts = [];
+let shootCd = 0, firePrev = true, jumpPrev = true, xPrev = true, cookiePrev = true, kick = 0, shake = 0, camX = 0, msgTimer = 0;
+// 하늘을 날 때 루돌프와 썰매를 잇는 고삐
+const reinGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+const reins = new THREE.LineSegments(reinGeo, new THREE.LineBasicMaterial({color: 0xffd54f}));
+reins.visible = false; reins.frustumCulled = false; scene.add(reins);
+let balls = [], shots = [], flyGifts = [], carrots = [], houses = [], parts = [];
 let boss = null, bossesDone = {}, santa = null;
-let nextBall = 0, nextHouse = 0, nextKids = 0, nextCarrot = 0;
+let nextBall = 0, nextHouse = 0, nextCarrot = 0;
 
 function clearWorld() {
-  [...balls, ...shots, ...flyGifts, ...carrots, ...houses, ...kidPairs, ...parts].forEach(o => { scene.remove(o.g || o.s); if (o.ring) scene.remove(o.ring); });
+  [...balls, ...shots, ...flyGifts, ...carrots, ...houses, ...parts].forEach(o => { scene.remove(o.g || o.s); if (o.ring) scene.remove(o.ring); });
   if (boss) scene.remove(boss.g);
   if (santa) scene.remove(santa.g);
-  balls = []; shots = []; flyGifts = []; carrots = []; houses = []; kidPairs = []; parts = [];
-  boss = null; santa = null;
+  kidBalls.forEach(b => scene.remove(b.s));
+  helpCookies.forEach(c => { scene.remove(c.s); scene.remove(c.ring); }); helpCookies = []; helpCookieBits = 0;
+  balls = []; shots = []; flyGifts = []; carrots = []; houses = []; parts = []; kidBalls = [];
+  boss = null; santa = null; reins.visible = false;
 }
-function startGame() {
-  if (state === 'play' || stateTime < 0.8) return;
-  clearWorld();
+function resetRudolph() {
+  Object.assign(R, {x: 0, z: 0, vx: 0, inv: 0, jy: 0, jvy: 0, flyY: 0, face: 0, spd: 0, wait: 0, tgt: null});
+  R.g.rotation.set(0, 0, 0); R.g.visible = true;
+}
+function showTitle() {
+  clearWorld(); resetRudolph();
+  state = 'title'; P.g.visible = P.fort.visible = false;
+  const db = Object.entries(DIFF).map(([k, v]) => `<button data-diff="${k}" class="${k === diff ? 'on' : ''}">${v.name}</button>`).join('');
+  showPanel(`<h1>🦌 루돌프의 선물 대작전</h1>
+    <p class="lbl">난이도</p><div class="row">${db}</div>
+    <p class="lbl">모드를 골라 시작해요</p>
+    <div class="row">
+      <button class="mode" data-mode="rudolph">🦌 루돌프 모드<small>눈덩이를 피하고 괴물을 물리치며 산타에게!</small><small>←→ 이동 · 클릭 대포 · Space 점프 · R 배달</small></button>
+      <button class="mode" data-mode="kid">🧒 아이로 체험<small>루돌프를 눈덩이로 맞히면 +${KID_HIT_SCORE}<br>쿠키를 주면 루돌프 ❤ 회복 +${COOKIE_SCORE}<br>괴물이 나오면 쿠키로 공격해 루돌프를 도와요!</small><small>길가 눈 요새에서 · 클릭 눈덩이 · 오른쪽 클릭(E) 쿠키</small></button>
+    </div>
+    <p class="tip">큰 눈덩이는 ${SAVE.upg.breakOne ? 1 : 2}번 맞혀야 깨지고 맞으면 ❤${BIG_DMG - SAVE.upg.reduce} · 5초 버티면 🪙1 (가진 코인 ${SAVE.coins}) · 🥕 당근 = ❤ 회복 · 🍪 진저브래드와 ☃ 눈사람 괴물 조심!</p>
+    <div class="go">Enter 를 누르면 ${mode === 'kid' ? '아이로 체험' : '루돌프 모드'}로 시작</div>`);
+  stateTime = 1;
+}
+let endHead = '';
+function shopHTML() {
+  const items = Object.entries(SHOP).map(([k, it]) => {
+    const lv = SAVE.upg[k], done = lv >= it.max, price = done ? 0 : it.price[lv];
+    const lvTxt = it.max > 1 ? ` (${lv}/${it.max})` : '';
+    return `<button class="buy" data-buy="${k}" ${done || SAVE.coins < price ? 'disabled' : ''}>${it.name}${lvTxt}<small>${it.desc}</small><small>${done ? '✔ 다 샀어요' : '🪙 ' + price}</small></button>`;
+  }).join('');
+  return `<div class="shop"><h3>🪙 코인 상점 · 가진 코인 ${SAVE.coins}개 (이번 판 +${coinsRun})</h3><div class="row">${items}</div></div>`;
+}
+function showEnd() { msgTimer = 0; $('msg').style.opacity = 0; showPanel(endHead + shopHTML() + END_BUTTONS); }
+function buyUpgrade(k) {
+  const it = SHOP[k], lv = SAVE.upg[k];
+  if (!it || lv >= it.max || SAVE.coins < it.price[lv]) return;
+  SAVE.coins -= it.price[lv]; SAVE.upg[k]++; saveGame();
+  melody([784, 988, 1319], 70);
+  showEnd();
+}
+const END_BUTTONS = `<div class="row" style="margin-top:20px"><button data-act="again">다시 하기</button><button data-act="title">처음 화면</button></div>
+  <p class="tip">Enter : 다시 하기 · Esc : 처음 화면</p>`;
+// 루돌프 엉덩이 ↔ 썰매 앞을 잇는 고삐
+function setReins(sp) {
+  const a = reinGeo.attributes.position.array, rp = R.g.position;
+  [-0.5, 0.5].forEach((o, i) => { a.set([rp.x + o, rp.y + 0.3, rp.z + 1, sp.x + o, sp.y + 2.4, sp.z - 1.4], i * 6); });
+  reinGeo.attributes.position.needsUpdate = true;
+}
+function startGame(force) {
+  if (state === 'play' || (!force && stateTime < 0.8)) return;
+  clearWorld(); resetRudolph();
+  D = DIFF[diff];
   state = 'play'; stateTime = 0;
   speed = BASE_SPEED; dist = 0; score = 0; lives = MAX_LIVES; delivered = 0;
-  shootCd = 0; firePrev = true; jumpPrev = true; xPrev = true; bossesDone = {};
-  R.x = 0; R.vx = 0; R.inv = 0; R.jy = 0; R.jvy = 0;
-  nextBall = 1.5; nextHouse = 0; nextKids = 4; nextCarrot = 4;
+  shootCd = 0; firePrev = true; jumpPrev = true; xPrev = true; cookiePrev = true; bossesDone = {};
+  aimClick = null; cookieClick = null;
+  coinT = 0; coinsRun = 0; shields = mode === 'rudolph' ? SAVE.upg.shield : 0;
+  const kid = mode === 'kid';
+  P.g.visible = P.fort.visible = kid;
+  P.arms.forEach(a => a.rotation.set(0, 0, 0)); P.cookie.visible = true;
+  $('tDeliver').style.display = $('tJump').style.display = kid ? 'none' : '';
+  $('tCookie').style.display = kid ? '' : 'none';
+  $('tFire').innerHTML = kid ? '⚪<br>눈덩이' : '💥<br>대포';
+  panel.style.display = 'none';
+  if (kid) {
+    Object.assign(K, {x: 0, vx: 0, time: D.kidTime, snowCd: 0, cookieCd: 0, throwT: 0, cookieT: 0, hits: 0, cookies: 0, ending: false, said: false, lap: 0, monsters: 0, fireCd: 0, nextMon: 'ginger'});
+    speed = 0; kidRudolphLap(); R.z = -60;
+    [[1, -8], [1, 8], [1, -24], [-1, -32], [1, -40]].forEach(([s, z]) => houses.push(makeHouse(s, z)));
+    showMsg(`루돌프가 달려와요! 눈덩이로 맞히고, 지치면 쿠키 🍪`, 3);
+    melody([523, 659, 784]);
+    return;
+  }
+  nextBall = 1.5; nextHouse = 0; nextCarrot = 4;
   [-25, -55, -85].forEach((z, i) => houses.push(makeHouse(i % 2 ? 1 : -1, z)));
   nextHouse = 20;
   panel.style.display = 'none';
@@ -548,17 +727,6 @@ function startGame() {
 function showPanel(html) { panel.innerHTML = html; panel.style.display = 'flex'; stateTime = 0; }
 function showMsg(m, sec = 2.5) { const e = $('msg'); e.textContent = m; e.style.opacity = 1; msgTimer = sec; }
 
-const TITLE_HTML = `<h1>🦌 루돌프의 선물 대작전</h1>
-  <p>눈덩이를 피하면서 산타에게 달려가요!</p>
-  <p>◀ ▶ 방향키 (또는 A D) : 옆으로 피하기</p>
-  <p>마우스 왼쪽 클릭 : 누른 쪽으로 선물 대포 발사 (한 번 쏘면 1.5초 기다려야 해요)</p>
-  <p>Space : 점프! 굴러오는 큰 눈덩이와 쿠키 바퀴를 뛰어넘어요</p>
-  <p>R : 옆에 있는 집 굴뚝으로 선물 배달</p>
-  <p>큰 눈덩이는 2번 맞혀야 깨져요 · 🥕 당근을 먹으면 ❤ 회복</p>
-  <p>길가에서 눈싸움하는 아이들의 눈덩이도 조심!</p>
-  <p>가는 길에 🍪 진저브래드 괴물과 ☃ 눈사람 괴물이 나타나요!</p>
-  <div class="go">Enter 또는 Space 를 눌러 시작</div>`;
-showPanel(TITLE_HTML); stateTime = 1;
 
 // ================= 효과 =================
 const partGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
@@ -572,15 +740,25 @@ function burst(x, y, z, colors, n = 14, sp = 5) {
     parts.push({g: m, vx: Math.cos(a) * Math.cos(b) * v, vy: Math.sin(b) * v + 2, vz: Math.sin(a) * Math.cos(b) * v, life: rand(0.6, 1.1)});
   }
 }
-function hitRudolph() {
+function hitRudolph(dmg = 1) {
   if (R.inv > 0 || state !== 'play') return;
-  lives--; R.inv = 1.5; shake = 0.5;
-  burst(R.x, 1.5, 0, [0xffffff, 0xcfe3ff], 18);
+  if (mode === 'rudolph' && shields > 0) {   // 보호막이 대신 막아 줌
+    shields--; R.inv = 1.0; shake = 0.2;
+    burst(R.x, 1.5 + R.jy, R.z, [0x4fc3f7, 0xb3e5fc, 0xffffff], 20, 5);
+    beep(900, 0.12, 'triangle', 0.05);
+    showMsg(shields > 0 ? `🛡 보호막이 막았어요! (남은 보호막 ${shields})` : '🛡 보호막이 깨졌어요!', 1.2);
+    return;
+  }
+  lives -= dmg; R.inv = 1.5; shake = dmg > 1 ? 0.8 : 0.5;
+  if (dmg > 1) showMsg(`큰 눈덩이! ❤ -${dmg}`, 1);
+  burst(R.x, 1.5, R.z, [0xffffff, 0xcfe3ff], 18);
   beep(160, 0.25, 'sawtooth', 0.06);
   $('flash').style.opacity = 1; setTimeout(() => $('flash').style.opacity = 0, 180);
+  if (lives <= 0 && mode === 'kid') { endKid(false); return; }
   if (lives <= 0) {
     state = 'over';
-    showPanel(`<h1 style="color:#90caf9">게임 오버</h1><p>점수 ${score} · 배달한 선물 ${delivered}개</p><p>눈덩이에 너무 많이 맞았어요. 다시 도전!</p><div class="go">Enter 또는 Space 를 눌러 다시 하기</div>`);
+    endHead = `<h1 style="color:#90caf9">게임 오버</h1><p>점수 ${score} · 배달한 선물 ${delivered}개</p><p>눈덩이에 너무 많이 맞았어요. 코인으로 강화하고 다시 도전!</p>`;
+    showEnd();
     melody([392, 330, 262], 180);
   }
 }
@@ -588,7 +766,7 @@ function hitRudolph() {
 // 눈덩이 만들기
 function addBall(o) {
   const s = makeSnowSprite(o.r * 2); s.position.set(o.x, o.y, o.z); scene.add(s);
-  const b = Object.assign({s, sprite: true, vx: 0, vy: 0, vz: 0, world: false, ground: !!o.big, hp: o.big ? 2 : 1, flash: 0, spin: rand(-3, 3)}, o);
+  const b = Object.assign({s, sprite: true, vx: 0, vy: 0, vz: 0, world: false, ground: !!o.big, hp: o.big ? (SAVE.upg.breakOne ? 1 : 2) : 1, flash: 0, spin: rand(-3, 3)}, o);
   balls.push(b); return b;
 }
 // 눈덩이 말고 다른 던지는 물건 (젤리, 쿠키 바퀴, 석탄, 검은 선물)
@@ -598,24 +776,24 @@ function addProj(obj, o) {
   balls.push(b); return b;
 }
 // (hx,hy,hz) 에서 루돌프 쪽 (tx, 1.2, 0) 으로 향하는 속도
-const aimVel = (hx, hy, hz, tx, sp) => new THREE.Vector3(tx - hx, 1.2 - hy, -hz).normalize().multiplyScalar(sp);
+const aimVel = (hx, hy, hz, tx, sp) => new THREE.Vector3(tx - hx, 1.2 - hy, R.z - hz).normalize().multiplyScalar(sp);
 
 // ================= 괴물들 =================
 function spawnBoss(type) {
   const b = type === 'snow' ? makeBoss() : makeGinger();
   b.baseY = type === 'snow' ? 5.3 : 0;
-  b.hp = type === 'snow' ? 12 : 7;
-  Object.assign(b, {type, max: b.hp, cd: 2.5, pat: 0, hit: 0, throwT: 0, bt: 0, burst: 0, burstT: 0, jumpT: 0, targetZ: -26});
+  b.hp = Math.max(3, Math.round((type === 'snow' ? 12 : 7) * D.hp));
+  Object.assign(b, {type, max: b.hp, cd: 2.5, pat: 0, hit: 0, throwT: 0, bt: 0, burst: 0, burstT: 0, jumpT: 0, targetZ: mode === 'kid' ? -22 : -26});
   b.g.position.set(0, b.baseY, -100);
   boss = b;
-  showMsg(`⚠ ${BOSS_NAME[type]}이 나타났다! 선물 대포로 물리쳐!`, 3);
+  showMsg(mode === 'kid' ? `⚠ ${BOSS_NAME[type]}이 나타났다! 쿠키를 던져서 루돌프를 도와줘!` : `⚠ ${BOSS_NAME[type]}이 나타났다! 선물 대포로 물리쳐!`, 3);
   beep(110, 0.5, 'sawtooth', 0.07);
 }
 function startEvilBattle() {
   const sa = santa;
   setSantaLook(sa, true); sa.g.scale.setScalar(1.3); sa.phase = 'battle';
   boss = {type: 'evil', g: sa.g, parts: [[0, 1.0, 1.9], [0.4, 2.2, 1.0], [0.4, 3.2, 0.6]], sc: 1.3, flashMats: [sa.red, sa.sleighRed],
-    hp: 20, max: 20, cd: 2.2, pat: 0, hit: 0, throwT: 0, bt: 0, burst: 0, burstT: 0, jumpT: 0, targetZ: -24, baseY: 2.2};
+    hp: Math.round(20 * D.hp), max: Math.round(20 * D.hp), cd: 2.2, pat: 0, hit: 0, throwT: 0, bt: 0, burst: 0, burstT: 0, jumpT: 0, targetZ: -24, baseY: 2.2};
   showMsg('😈 악마 산타였어! 선물 대포로 정신 차리게 해 줘!', 3.5);
   melody([196, 185, 175, 165], 160);
 }
@@ -647,13 +825,14 @@ function bossAttack(b) {
         if (!hitSlots.includes(k)) continue;
         const x = Math.max(-ROAD - 0.5, Math.min(ROAD + 0.5, R.x + (k - 3) * 1.8));
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.62, 20), new THREE.MeshBasicMaterial({color: 0xff1744, transparent: true, opacity: 0.7}));
-        ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.06, 0); scene.add(ring);
-        addProj(new THREE.Mesh(new THREE.DodecahedronGeometry(0.38), mat(0x1a1a1a, {roughness: 0.4, emissive: 0x300000})), {x, y: 14, z: 0, vy: -8, r: 0.4, ring});
+        ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.06, R.z); scene.add(ring);
+        addProj(new THREE.Mesh(new THREE.DodecahedronGeometry(0.38), mat(0x1a1a1a, {roughness: 0.4, emissive: 0x300000})), {x, y: 14, z: R.z, vy: -8, r: 0.4, ring});
       }
       beep(150, 0.3, 'sawtooth', 0.05);
     } else { b.burst = 3; b.burstT = 0; }
     b.cd = b.hp < b.max / 2 ? 1.8 : 2.3;
   }
+  b.cd *= D.cd * (mode === 'kid' ? 1.8 : 1);   // 아이 체험에서는 괴물 공격이 뜸하게
   b.pat = (b.pat + 1) % 3; b.throwT = 0.35;
   beep(220, 0.08, 'sawtooth', 0.03);
 }
@@ -664,6 +843,11 @@ function bossBurstShot(b) {
   else addBall({x: hx, y: hy, z: hz, vx: v.x, vy: v.y, vz: v.z, r: 0.45});
   b.throwT = 0.15; beep(260, 0.05, 'square', 0.03);
 }
+// 괴물이 좌우로 오가는 위치 (ahead 초 뒤)
+function bossSwayX(b, ahead = 0) {
+  const [A, w] = b.type === 'snow' ? [4.5, 0.7] : b.type === 'ginger' ? [5, 1.1] : [5, 0.8];
+  return Math.sin((b.bt + ahead) * w) * A * (mode === 'kid' ? 0.55 : 1);
+}
 function updateBoss(dt) {
   const b = boss, bp = b.g.position; b.bt += dt;
   const dz = b.targetZ - bp.z;
@@ -673,27 +857,27 @@ function updateBoss(dt) {
   if (b.throwT > 0) b.throwT -= dt;
   b.flashMats.forEach(m => m.emissive.setHex(b.hit > 0 ? 0xaa2222 : (m.userData.base || 0)));
   if (b.type === 'snow') {
-    bp.x = Math.sin(b.bt * 0.7) * 4.5;
+    bp.x = bossSwayX(b);
     bp.y = 5.3 + Math.abs(Math.sin(b.bt * 2.2)) * 0.6;
     b.bi.rotation.z = Math.sin(b.bt * 2.2) * 0.06; b.bi.rotation.y = Math.sin(b.bt * 0.5) * 0.3;
     b.armL.rotation.z = b.throwT > 0 ? -0.9 : Math.sin(time * 3) * 0.2;
     b.handBall.visible = b.cd < 0.6 || b.throwT > 0.2;
   } else if (b.type === 'ginger') {
-    bp.x = Math.sin(b.bt * 1.1) * 5;
+    bp.x = bossSwayX(b);
     if (b.jumpT > 0) {
       b.jumpT -= dt;
       bp.y = Math.sin((1 - Math.max(0, b.jumpT) / 0.9) * Math.PI) * 4;
       if (b.jumpT <= 0) {   // 쿵! 착지하면 쿠키 바퀴 굴러옴
         bp.y = 0; shake = 0.35; beep(80, 0.3, 'sawtooth', 0.07);
         burst(bp.x, 0.3, bp.z, [0xb5651d, 0xffffff], 20, 6);
-        const vz = 16, vx = (R.x - bp.x) / ((-bp.z) / vz);
+        const vz = 16, vx = (R.x - bp.x) / ((R.z - bp.z) / vz);
         addProj(makeCookieWheel(), {x: bp.x, y: 0.9, z: bp.z + 1, vx, vz, r: 0.9, hp: 2, ground: true, roll: true});
       }
     } else bp.y = Math.abs(Math.sin(b.bt * 5)) * 0.5;
     b.gi.rotation.z = Math.sin(b.bt * 5) * 0.08;
     b.armL.rotation.z = b.throwT > 0 ? -0.9 : Math.sin(b.bt * 4) * 0.3;
   } else {
-    bp.x = Math.sin(b.bt * 0.8) * 5;
+    bp.x = bossSwayX(b);
     bp.y += (2.2 + Math.sin(b.bt * 2) * 0.4 - bp.y) * Math.min(1, dt * 3);
     b.g.rotation.z = Math.sin(b.bt * 1.5) * 0.05;
     santa.armR.rotation.z = b.throwT > 0 ? -1.4 : Math.sin(b.bt * 3) * 0.3;
@@ -713,6 +897,12 @@ function bossDefeated() {
     showMsg('산타가 원래대로 돌아왔어요! 고마워 루돌프! +2000', 3);
     melody([523, 659, 784, 1047, 1319], 120);
   } else {
+    if (mode === 'kid') {
+      scene.remove(b.g); score += 500; K.monsters++; R.stayT = 1.5; balls.forEach(x => x.dead = true);
+      showMsg(`루돌프와 함께 ${BOSS_NAME[b.type]}을 물리쳤다! +500`, 3);
+      melody([523, 659, 784, 1047], 120);
+      return;
+    }
     scene.remove(b.g); bossesDone[b.type] = true; score += 1000;
     showMsg(`${BOSS_NAME[b.type]}을 물리쳤다! +1000`, 3);
     melody([523, 659, 784, 1047], 120);
@@ -732,12 +922,13 @@ function moveDecor(dt) {
   snowGeo.attributes.position.needsUpdate = true;
 }
 function animRudolph(dt) {
-  const air = R.jy > 0, running = speed > 0.5 && !air;
+  const inKid = mode === 'kid' && state !== 'title';
+  const air = R.jy > 0, running = (inKid ? R.spd > 0.5 : speed > 0.5) && !air;
   R.run += dt * (running ? 13 : 0);
   R.legs.forEach((l, i) => l.rotation.z = air ? (i < 2 ? -0.7 : 0.7) : running ? Math.sin(R.run + (i < 2 ? 0 : Math.PI * 0.6) + (i % 2) * 0.5) * 0.7 : l.rotation.z * 0.9);
-  R.g.position.set(R.x, 1.06 + R.jy + (running ? Math.abs(Math.sin(R.run)) * 0.18 : 0), 0);
-  R.g.rotation.z = -R.vx * 0.025;
-  R.g.rotation.y = -R.vx * 0.02;
+  R.g.position.set(R.x, 1.06 + R.jy + R.flyY + (running && !R.flyY ? Math.abs(Math.sin(R.run)) * 0.18 : 0), R.z);
+  if (inKid) { R.g.rotation.set(0, R.face, 0); }
+  else { R.g.rotation.z = -R.vx * 0.025; R.g.rotation.y = -R.vx * 0.02; }
   R.ri.rotation.z = running ? Math.sin(R.run * 2) * 0.03 : 0;
   R.barrel.position.x = 2 - kick * 30;
   R.noseMat.emissiveIntensity = 0.7 + Math.sin(time * 6) * 0.3;
@@ -755,19 +946,24 @@ function update(dt) {
   parts = parts.filter(p => p.life > 0);
 
   if (state === 'title') { speed = 8; moveDecor(dt); animRudolph(dt); return; }
-  if (state !== 'play') { speed = 0; animRudolph(dt); updateKids(dt, false); return; }
+  if (state !== 'play') { speed = 0; R.spd = 0; animRudolph(dt); updateKids(dt, false); return; }
+  if (mode === 'kid') { updateKidMode(dt); return; }
+  coinT += dt;
+  if (coinT >= COIN_TIME) { coinT -= COIN_TIME; SAVE.coins++; coinsRun++; saveGame(); beep(1320, 0.05, 'triangle', 0.03); }
 
   // 속도 (산타 앞에서는 천천히 멈춤)
   const lv = Math.min(1, dist / GOAL);
+  const flying = !!santa && santa.phase === 'fly';
+  const ctrl = !santa || santa.phase === 'arrive' || santa.phase === 'wait' || santa.phase === 'battle';   // 내가 조종할 수 있는 때
   speed = BASE_SPEED + lv * 4;
   if (santa) {
     if (santa.phase === 'arrive') speed *= Math.max(0.15, Math.min(1, (-5 - santa.g.position.z) / 18));
-    else if (santa.phase !== 'battle') speed = 0;
+    else if (santa.phase !== 'battle' && !flying) speed = 0;
   }
   if (!boss && !santa) dist += speed * dt;
 
   // 루돌프 좌우 이동
-  const dir = (held('ArrowRight', 'KeyD') ? 1 : 0) - (held('ArrowLeft', 'KeyA') ? 1 : 0);
+  const dir = !ctrl ? 0 : (held('ArrowRight', 'KeyD') ? 1 : 0) - (held('ArrowLeft', 'KeyA') ? 1 : 0);
   R.vx += (dir * 11 - R.vx) * Math.min(1, dt * 10);
   R.x = Math.max(-ROAD, Math.min(ROAD, R.x + R.vx * dt));
   if (R.inv > 0) R.inv -= dt;
@@ -775,7 +971,7 @@ function update(dt) {
 
   // 대포: 마우스 왼쪽 클릭 (누를 때 한 발, 1.5초 기다림)
   shootCd -= dt;
-  const fire = held('Fire');
+  const fire = held('Fire') && ctrl;
   if (fire && !firePrev && shootCd <= 0) {
     const gft = makeGift(0.5); gft.position.set(R.x, 2.05 + R.jy, -1.1); scene.add(gft);
     const ad = aimDir(R.x, -1.1); aimClick = null;
@@ -785,7 +981,7 @@ function update(dt) {
   firePrev = fire;
 
   // 점프: Space (땅에 있을 때만)
-  const jump = held('Space', 'ArrowUp', 'KeyW');
+  const jump = held('Space', 'ArrowUp') && ctrl;
   if (jump && !jumpPrev && R.jy <= 0) { R.jvy = 9.5; beep(520, 0.08, 'triangle', 0.04); }
   jumpPrev = jump;
   R.jvy -= 24 * dt;
@@ -793,7 +989,7 @@ function update(dt) {
   if (R.jy === 0 && R.jvy < 0) R.jvy = 0;
 
   // 선물 배달 (X)
-  const xk = held('KeyR');
+  const xk = held('KeyR') && ctrl;
   if (xk && !xPrev) {
     let best = null, bd = 1e9;
     for (const h of houses) {
@@ -815,9 +1011,10 @@ function update(dt) {
     const c = makeCarrot(); c.position.set(rand(-5.5, 5.5), 1.1, -110); scene.add(c);
     carrots.push({g: c}); nextCarrot = rand(4, 7);
   }
+  if (!santa || flying) {
+    if ((nextHouse -= speed * dt) <= 0) { houses.push(makeHouse(Math.random() < 0.5 ? -1 : 1, -115)); nextHouse = rand(18, 34) * (flying ? 0.6 : 1); }
+  }
   if (!santa) {
-    if ((nextHouse -= speed * dt) <= 0) { houses.push(makeHouse(Math.random() < 0.5 ? -1 : 1, -115)); nextHouse = rand(18, 34); }
-    if (!boss && (nextKids -= dt) <= 0) { kidPairs.push(makeKidPair(-115)); nextKids = rand(5, 8); }
     if (!boss && (nextBall -= dt) <= 0) {
       // 절반쯤은 루돌프가 있는 곳(벽 옆이라도)을 노리고 굴러옴
       const big = Math.random() < 0.18, x0 = rand(-ROAD - 0.6, ROAD + 0.6);
@@ -825,7 +1022,7 @@ function update(dt) {
       const vx = Math.random() < 0.5 ? (R.x - x0) / (110 / (vz + speed)) : 0;
       if (big) addBall({x: x0, y: 1.1, z: -110, vx, vz, r: 1.1, big: true, world: true});
       else addBall({x: x0, y: rand(0.7, 2.0), z: -110, vx, vz, r: 0.45, world: true});
-      nextBall = Math.max(0.45, 1.0 - lv * 0.5) + rand(0, 0.4);
+      nextBall = (Math.max(0.45, 1.0 - lv * 0.5) + rand(0, 0.4)) * D.spawn;
     }
     for (const ty of ['ginger', 'snow']) if (!boss && !bossesDone[ty] && dist >= BOSS_AT[ty]) spawnBoss(ty);
   }
@@ -846,6 +1043,7 @@ function update(dt) {
   }
   carrots = carrots.filter(c => !c.dead);
   updateKids(dt, true);
+  updateHelpCookies(dt, mv);
 
   // 날아가는 배달 선물
   for (const f of flyGifts) {
@@ -860,6 +1058,7 @@ function update(dt) {
       burst(tp.x, tp.y, tp.z, [0xffd54f, 0xff8a80, 0xffffff], 20);
       melody([784, 988, 1175], 70);
       if (delivered % 5 === 0) showMsg(`선물 ${delivered}개 배달 완료! 🎁`);
+      cheerHouseKid(f.h);
     }
   }
   flyGifts = flyGifts.filter(f => !f.dead);
@@ -888,11 +1087,41 @@ function update(dt) {
     } else if (santa.phase === 'saved') {
       sp.x += -sp.x * Math.min(1, dt * 3); sp.y += -sp.y * Math.min(1, dt * 3); sp.z += (-6 - sp.z) * Math.min(1, dt * 3);
       santa.armR.rotation.z = Math.sin(time * 6) * 0.4;
-      if (santa.t > 2.8) { winGame(); return; }
+      if (santa.t > 2.5) {   // 산타와 함께 하늘로!
+        santa.phase = 'fly'; santa.t = 0; santa.nextGift = 2.2;
+        nextHouse = 8;
+        showMsg('산타와 함께 하늘을 날며 선물을 배달해요! 🎁', 3);
+        melody([659, 784, 880, 1047], 130);
+      }
+    } else if (santa.phase === 'fly') {
+      const k = Math.min(1, santa.t / 2.5), e = k * k * (3 - 2 * k);
+      R.x += -R.x * Math.min(1, dt * 2);
+      R.flyY = e * 8 + Math.sin(time * 2) * 0.25;
+      R.z = -12 * e;
+      santa.g.rotation.set(0, Math.PI * e, Math.sin(time * 1.5) * 0.04);
+      sp.set(R.x * 0.8, e * 5 + Math.sin(time * 2 - 0.6) * 0.25, -6 + e * 1);
+      santa.armR.rotation.z = Math.sin(time * 6) * 0.4;
+      setReins(sp); reins.visible = e > 0.3;
+      // 아래 집에 썰매에서 선물 툭툭
+      if (e >= 1 && (santa.nextGift -= dt) <= 0) {
+        const h = houses.filter(h => !h.done && !h.aimed && h.g.position.z > -40 && h.g.position.z < -6).sort((a, b) => b.g.position.z - a.g.position.z)[0];
+        if (h) {
+          h.aimed = true;
+          const gft = makeGift(0.5); gft.position.set(sp.x, sp.y + 2.4, sp.z); scene.add(gft);
+          flyGifts.push({g: gft, h, sx: sp.x, sy: sp.y + 2.4, sz: sp.z, t: 0, T: 1.0});
+          beep(440, 0.06, 'triangle', 0.05);
+        }
+        santa.nextGift = 0.45;
+      }
+      if (santa.t > 12) { winGame(); return; }
     }
   }
 
-  // 눈덩이
+  updateProjectiles(dt, mv);
+}
+
+// 날아다니는 것들: 눈덩이 · 괴물 공격 · 루돌프 대포
+function updateProjectiles(dt, mv) {
   for (const b of balls) {
     if (b.arc) {
       b.t += dt; const u = b.t / b.T;
@@ -911,7 +1140,7 @@ function update(dt) {
     } else if (b.roll) b.s.rotation.x -= (b.vz + (b.world ? speed : 0)) * dt / b.r;
     else { b.s.rotation.x += b.spin * dt; b.s.rotation.y += b.spin * 0.7 * dt; }
     const p = b.s.position;
-    if (!b.dead && Math.hypot(p.x - R.x, p.y - 1.2 - R.jy, p.z) < b.r + 0.75) { b.dead = true; hitRudolph(); }
+    if (!b.dead && Math.hypot(p.x - R.x, p.y - 1.2 - R.jy, p.z - R.z) < b.r + 0.75) { b.dead = true; hitRudolph(b.big && mode === 'rudolph' ? BIG_DMG - SAVE.upg.reduce : 1); }
     if (p.z > 14 || p.z < -130) b.dead = true;
   }
 
@@ -945,55 +1174,286 @@ function update(dt) {
   balls = balls.filter(b => { if (b.dead) { scene.remove(b.s); if (b.sprite) b.s.material.dispose(); if (b.ring) scene.remove(b.ring); } return !b.dead; });
 }
 
-function updateKids(dt, canThrow) {
-  const mv = speed * dt;
-  for (const k of kidPairs) {
-    k.g.position.z += mv;
-    const z = k.g.position.z;
-    k.kids.forEach(kid => {
-      kid.bob += dt * 3;
-      kid.g.position.y = Math.abs(Math.sin(kid.bob)) * 0.08;
-      if (kid.throwT > 0) kid.throwT -= dt;
-      kid.arm.rotation.x = kid.throwT > 0.18 ? 2.5 : kid.throwT > 0 ? -1.0 : kid.arm.rotation.x * 0.85;
-    });
-    if (canThrow && !santa && z > -45 && z < -6) {
-      k.timer -= dt;
-      if (k.timer <= 0) {
-        const from = k.kids[k.turn], s = k.turn === 0 ? -1 : 1;
-        from.throwT = 0.36;
-        setTimeout(() => {
-          if (state !== 'play' || !kidPairs.includes(k)) return;
-          const zz = k.g.position.z;
-          const b = addBall({x: s * 9.6, y: 1.9, z: zz, r: 0.38, arc: true, t: 0});
-          // 던지는 속도가 매번 달라요: 빠른 직구 ~ 느린 포물선
-          const T = rand(0.5, 1.7);
-          Object.assign(b, {x0: s * 9.6, x1: -s * 9.6, y0: 1.9, y1: 1.7, h: 0.08 + (T - 0.5) * 0.3, T});
-          beep(300, 0.04, 'triangle', 0.02);
-        }, 180);
-        k.turn = 1 - k.turn; k.timer = rand(0.8, 2.6);
-      }
-    }
-    if (z > 20) { scene.remove(k.g); k.dead = true; }
+function helpThrow(h, target) {
+  const kid = h.kid, from = kid.g.getWorldPosition(new THREE.Vector3()); from.y = 2.2;
+  let to, ring = null, T;
+  if (target === 'boss') { to = bossCenter(); T = 0.9; }
+  else {   // 루돌프가 받을 곳에 분홍 동그라미 표시
+    to = new THREE.Vector3(Math.max(-ROAD, Math.min(ROAD, R.x + rand(-1.5, 1.5))), 1.3, 0); T = 1.3;
+    ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.75, 24), new THREE.MeshBasicMaterial({color: 0xff4081, transparent: true, opacity: 0.8}));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(to.x, 0.06, 0); scene.add(ring);
+    showMsg('🍪 아이가 쿠키를 던져 줬어요! 분홍 동그라미로 가서 받아요!', 1.6);
   }
-  kidPairs = kidPairs.filter(k => !k.dead);
+  const s = makeRudolphCookie(1.6); s.position.copy(from); scene.add(s);
+  helpCookies.push({s, ring, target, from, to, t: 0, T});
+  kid.cookiesLeft--;
+  beep(600, 0.05, 'triangle', 0.03);
+}
+function updateHelpCookies(dt, mv) {
+  for (const c of helpCookies) {
+    c.t += dt; c.from.z += mv;   // 던진 곳(집)은 뒤로 지나감
+    if (c.target === 'boss' && boss) c.to.copy(bossCenter());   // 움직이는 괴물을 따라감
+    const u = Math.min(1, c.t / c.T);
+    c.s.position.lerpVectors(c.from, c.to, u); c.s.position.y += 4 * 2 * u * (1 - u);
+    c.s.rotation.z += dt * 10;
+    if (u < 1) continue;
+    c.dead = true;
+    const p = c.s.position;
+    if (c.target === 'boss' && boss && p.distanceTo(bossCenter()) < 3) {
+      boss.hp -= mode === 'rudolph' ? HELP_DMG : 1; boss.hit = 0.15; score += COOKIE_SCORE;
+      burst(p.x, p.y, p.z, [0xc68642, 0xff5252, 0xffffff], 12, 4);
+      showMsg(`아이의 쿠키 공격! +${COOKIE_SCORE}`, 1);
+      beep(330, 0.06, 'square', 0.04);
+      if (boss.hp <= 0) bossDefeated();
+    } else if (c.target === 'rudolph' && Math.hypot(p.x - R.x, p.z - R.z) < 1.6 && R.jy < 1.5) {
+      score += COOKIE_SCORE; helpCookieBits++;
+      burst(R.x, 2, R.z, [0xff4081, 0xc68642, 0xffffff], 16);
+      if (helpCookieBits >= HELP_HEAL_NEED) {
+        helpCookieBits = 0; lives = Math.min(MAX_LIVES, lives + 1);
+        melody([659, 880, 1047], 80);
+        showMsg(`쿠키 ${HELP_HEAL_NEED}개 모았다! ❤+1  +${COOKIE_SCORE}`, 1.6);
+      } else {
+        melody([659, 880], 70);
+        showMsg(`쿠키 냠냠! (${helpCookieBits}/${HELP_HEAL_NEED}) 3개 모으면 ❤+1  +${COOKIE_SCORE}`, 1.4);
+      }
+    } else burst(p.x, Math.max(0.3, p.y), p.z, [0xc68642], 6, 2);
+  }
+  helpCookies = helpCookies.filter(c => { if (c.dead) { scene.remove(c.s); if (c.ring) scene.remove(c.ring); } return !c.dead; });
+}
+function updateKids(dt, canThrow) {
+  for (const h of houses) {
+    const kid = h.kid, z = h.g.position.z, sd = h.side;
+    if (!kid) continue;
+    if (kid.happy) {   // 선물 받고 신나서 양팔 들고 폴짝폴짝
+      kid.bob += dt * 7;
+      kid.g.position.y = Math.abs(Math.sin(kid.bob)) * 0.9;
+      const wave = Math.sin(kid.bob * 2) * 0.25;
+      kid.arms[0].rotation.set(0, 0, -2.6 + wave); kid.arms[1].rotation.set(0, 0, 2.6 - wave);
+      if (canThrow && (!santa || santa.phase === 'battle') && z > -45 && z < 14 && kid.cookiesLeft > 0 && (kid.cookieTimer -= dt) <= 0) {
+        if (boss) helpThrow(h, 'boss');
+        else if (lives < MAX_LIVES) helpThrow(h, 'rudolph');
+        kid.cookieTimer = rand(0.8, 1.2);
+      }
+      continue;
+    }
+    kid.bob += dt * 3;
+    kid.g.position.y = Math.abs(Math.sin(kid.bob)) * 0.08;
+    if (kid.throwT > 0) kid.throwT -= dt;
+    kid.arm.rotation.x = kid.throwT > 0.18 ? 2.5 : kid.throwT > 0 ? -1.0 : kid.arm.rotation.x * 0.85;
+    if (canThrow && kid.thrower && !boss && !santa && z > -45 && z < -6 && (kid.timer -= dt) <= 0) {
+      kid.throwT = 0.36;
+      setTimeout(() => {
+        if (state !== 'play' || !houses.includes(h) || kid.happy) return;
+        const zz = h.g.position.z + kid.g.position.z;
+        const b = addBall({x: sd * 9.6, y: 1.9, z: zz, r: 0.38, arc: true, t: 0});
+        // 던지는 속도가 매번 달라요: 빠른 직구 ~ 느린 포물선
+        const T = rand(0.5, 1.7);
+        Object.assign(b, {x0: sd * 9.6, x1: -sd * 9.6, y0: 1.9, y1: 1.7, h: 0.08 + (T - 0.5) * 0.3, T});
+        beep(300, 0.04, 'triangle', 0.02);
+      }, 180);
+      kid.timer = rand(1.6, 3.6) * D.spawn;
+    }
+  }
 }
 
 function winGame() {
   state = 'win'; score += lives * 500;
   burst(0, 3, -5, [0xffd54f, 0xff5252, 0x69f0ae, 0xffffff], 80, 8);
   melody([523, 659, 784, 1047, 784, 1047], 140);
-  showPanel(`<h1 style="color:#ffd54f">🎄 메리 크리스마스! 🎄</h1><p>악마 산타를 물리치고 진짜 산타를 구했어요!</p><p>최종 점수 ${score} · 배달한 선물 ${delivered}개</p><p>남은 하트 보너스 +${lives * 500}</p><div class="go">Enter 또는 Space 를 눌러 다시 하기</div>`);
+  endHead = `<h1 style="color:#ffd54f">🎄 메리 크리스마스! 🎄</h1><p>악마 산타를 물리치고, 산타와 함께 하늘을 날며 선물을 배달했어요!</p><p>최종 점수 ${score} · 배달한 선물 ${delivered}개</p><p>남은 하트 보너스 +${lives * 500} · 난이도 ${D.name}</p>`;
+  showEnd();
+}
+
+// ================= 아이로 체험 =================
+function kidThrow(cookie) {
+  const tp = kidTarget(cookie ? cookieClick : aimClick, cookie);
+  if (cookie) cookieClick = null; else aimClick = null;
+  const sx = KID_X + 0.4, sy = 2.1, sz = cookie ? -0.5 : 0.5;   // 왼손(쿠키) · 오른손(눈덩이)
+  let d = Math.hypot(tp.x - sx, tp.z - sz);
+  const T = Math.max(0.3, Math.min(0.8, d / 34));
+  if (boss && tp.distanceTo(bossCenter()) < 4) {   // 괴물이 움직일 곳(좌우 · 다가오는 중이면 앞쪽)을 미리 노림
+    const bz = boss.g.position.z;
+    tp.x += bossSwayX(boss, T) - boss.g.position.x;
+    if (bz < boss.targetZ) tp.z += Math.min(boss.targetZ, bz + 15 * T) - bz;
+    d = Math.hypot(tp.x - sx, tp.z - sz);
+  }
+  const obj = cookie ? makeRudolphCookie(1.6) : makeSnowSprite(0.7);
+  obj.position.set(sx, sy, sz); scene.add(obj);
+  kidBalls.push({s: obj, cookie, x0: sx, y0: sy, z0: sz, x1: tp.x, y1: tp.y, z1: tp.z, h: 0.6 + d * 0.04, t: 0, T});
+  if (cookie) K.cookieT = 0.36; else K.throwT = 0.36;
+  beep(cookie ? 600 : 320, 0.05, 'triangle', 0.03);
+}
+function kidRudolphLap() {   // 루돌프가 멀리서 새로 달려오기 시작
+  K.lap++;
+  Object.assign(R, {kphase: 'come', z: -95, x: rand(-3, 3), tx: rand(-1, 3), stopZ: rand(-1.5, 1.5), face: Math.PI, wait: 0, tgt: null});
+}
+function updateKidMode(dt) {
+  speed = 0; moveDecor(dt);
+  K.time -= dt;
+  if (K.ending) { updateKidEnding(dt); return; }
+  P.g.position.y = Math.abs(Math.sin(time * 3)) * 0.06;
+
+  // 루돌프: 길을 따라 달려와서 → 아이 앞에서 멈추고 잠깐 놀다가 → 다시 달려감 (반복)
+  const turnTo = want => { let a = want - R.face; a = Math.atan2(Math.sin(a), Math.cos(a)); R.face += a * Math.min(1, dt * 8); };
+  if (R.kphase === 'come') {
+    const d = R.stopZ - R.z;
+    R.spd = 14 * D.rud; R.z += Math.min(d, R.spd * dt); R.x += (R.tx - R.x) * Math.min(1, dt * 1.5);
+    turnTo(Math.PI);
+    if (d < 0.3) { R.kphase = 'stay'; R.stayT = rand(6, 9) / D.rud; R.wait = 0.5; R.tgt = null;
+      if (K.lap >= 2) { spawnBoss(K.nextMon); K.nextMon = K.nextMon === 'ginger' ? 'snow' : 'ginger'; K.fireCd = 1.5; }
+      else showMsg('루돌프가 멈췄어요! 지금이야!', 1.2);
+    }
+  } else if (R.kphase === 'stay') {
+    R.stayT -= dt;
+    if (R.wait > 0) { R.wait -= dt; R.spd = 0; turnTo(Math.PI / 2); }   // 아이 쪽을 봄
+    else {   // 제자리 근처에서 살짝살짝 피함
+      if (!R.tgt) R.tgt = {x: rand(-3, 4), z: R.stopZ + rand(-3, 3)};
+      const dx = R.tgt.x - R.x, dz = R.tgt.z - R.z, d = Math.hypot(dx, dz), sp = 4 * D.rud;
+      if (d < 0.3) { R.tgt = null; R.wait = rand(0.5, 1.4) / D.rud; R.spd = 0; }
+      else { R.spd = sp; R.x += dx / d * sp * dt; R.z += dz / d * sp * dt; turnTo(Math.atan2(-dx, -dz)); }
+    }
+    if (R.stayT <= 0 && !boss) { R.kphase = 'leave'; R.wait = 0; showMsg('루돌프가 다시 달려가요!', 1.2); }
+  } else {
+    R.spd = 14 * D.rud; R.z += R.spd * dt; turnTo(Math.PI);
+    if (R.z > 30) kidRudolphLap();
+  }
+  if (R.kphase === 'stay' && R.jy <= 0 && Math.random() < dt * 0.3 * D.rud) R.jvy = 8.5;
+  R.jvy -= 24 * dt; R.jy = Math.max(0, R.jy + R.jvy * dt); if (R.jy === 0 && R.jvy < 0) R.jvy = 0;
+  if (R.inv > 0) R.inv -= dt;
+  animRudolph(dt);
+
+  // 괴물이 있으면: 괴물이 루돌프를 공격하고, 루돌프는 선물 대포로 반격
+  if (boss) {
+    updateBoss(dt);
+    if (boss && R.kphase === 'stay' && (K.fireCd -= dt) <= 0) {
+      const c = bossCenter(), dx = c.x - R.x, dz = c.z - R.z, l = Math.hypot(dx, dz);
+      const gft = makeGift(0.5); gft.position.set(R.x, 2.05 + R.jy, R.z - 1); scene.add(gft);
+      shots.push({g: gft, dx: dx / l, dz: dz / l});
+      R.face = Math.atan2(-dx, -dz); kick = 0.2; K.fireCd = 2.2;
+      beep(660, 0.08, 'square', 0.04);
+    }
+    if (kick > 0) R.barrel.position.x = 2 - kick * 30;
+  }
+  updateProjectiles(dt, 0);
+  if (state !== 'play') return;
+
+  // 던지기: 왼쪽 클릭 = 눈덩이(오른손), 오른쪽 클릭 / E = 쿠키(왼손)
+  K.snowCd -= dt; K.cookieCd -= dt;
+  if (K.throwT > 0) K.throwT -= dt;
+  if (K.cookieT > 0) K.cookieT -= dt;
+  const fire = held('Fire');
+  if (fire && !firePrev && K.snowCd <= 0) { kidThrow(false); K.snowCd = SNOW_WAIT; }
+  firePrev = fire;
+  const ck = held('Cookie', 'KeyE');
+  if (ck && !cookiePrev && K.cookieCd <= 0) { kidThrow(true); K.cookieCd = COOKIE_WAIT; }
+  cookiePrev = ck;
+  const swing = (t, a) => t > 0.18 ? 2.5 : t > 0 ? -1.0 : a * 0.85;
+  P.arms[0].rotation.x = swing(K.throwT, P.arms[0].rotation.x);
+  P.arms[1].rotation.x = swing(K.cookieT, P.arms[1].rotation.x);
+  P.arms[0].children[1].visible = K.snowCd <= SNOW_WAIT - 0.25;
+  P.cookie.visible = K.cookieCd <= 0;
+
+  // 날아가는 눈덩이 · 쿠키
+  for (const b of kidBalls) {
+    b.t += dt; const u = Math.min(1, b.t / b.T);
+    b.s.position.set(b.x0 + (b.x1 - b.x0) * u, b.y0 + (b.y1 - b.y0) * u + 4 * b.h * u * (1 - u), b.z0 + (b.z1 - b.z0) * u);
+    if (b.cookie) b.s.rotation.z += dt * 10; else b.s.material.rotation += dt * 6;
+    const p = b.s.position;
+    // 쿠키가 괴물에 맞으면 공격!
+    if (b.cookie && boss && boss.parts.some(([px, py, pr]) => Math.hypot(p.x - (boss.g.position.x + px * boss.sc), p.y - (boss.g.position.y + py * boss.sc), p.z - boss.g.position.z) < pr * boss.sc + 0.5)) {
+      b.dead = true; scene.remove(b.s);
+      boss.hp--; boss.hit = 0.15; score += COOKIE_SCORE; K.cookies++;
+      burst(p.x, p.y, p.z, [0xc68642, 0xff5252, 0xffffff], 12, 4);
+      beep(330, 0.06, 'square', 0.04);
+      showMsg(`쿠키 공격! +${COOKIE_SCORE}`, 0.8);
+      if (boss.hp <= 0) bossDefeated();
+      continue;
+    }
+    if (Math.hypot(p.x - R.x, p.y - (1.3 + R.jy), p.z - R.z) < 1.35) {
+      b.dead = true;
+      if (b.cookie) {
+        lives = Math.min(MAX_LIVES, lives + 1); score += COOKIE_SCORE; K.cookies++; R.wait = 0.8; R.spd = 0;
+        burst(R.x, 2, R.z, [0xff4081, 0xc68642, 0xffffff], 18);
+        melody([659, 880, 1047], 80);
+        showMsg(`루돌프가 쿠키를 먹었어요! ❤+1  +${COOKIE_SCORE}`, 1.4);
+      } else {
+        lives--; score += KID_HIT_SCORE; K.hits++; R.inv = 0.5;
+        burst(p.x, p.y, p.z, [0xffffff, 0xcfe3ff], 14);
+        beep(200, 0.15, 'sawtooth', 0.05);
+        showMsg(`맞았다! +${KID_HIT_SCORE}`, 0.8);
+        if (lives <= 0) { endKid(false); return; }
+      }
+    } else if (u >= 1) { b.dead = true; burst(p.x, p.y, p.z, b.cookie ? [0xc68642] : [0xffffff], 6, 2); }
+    if (b.dead) scene.remove(b.s);
+  }
+  kidBalls = kidBalls.filter(b => !b.dead);
+  if (K.time <= 0) startKidEnding();
+}
+function startKidEnding() {
+  K.ending = true; K.endT = 0; K.time = 0;
+  if (boss) { burst(boss.g.position.x, 3, boss.g.position.z, [0xffffff, 0xffd54f], 40, 6); scene.remove(boss.g); boss = null; }
+  balls.forEach(b => { scene.remove(b.s); if (b.ring) scene.remove(b.ring); }); balls = [];
+  shots.forEach(x => scene.remove(x.g)); shots = [];
+  kidBalls.forEach(b => scene.remove(b.s)); kidBalls = [];
+  santa = makeSanta(); santa.g.rotation.y = Math.PI; santa.g.position.set(1, 14, -70);
+  K.rx0 = R.x; K.rz0 = R.z;
+  showMsg('🎅 산타가 루돌프를 데리러 왔어요!', 3);
+  melody([784, 659, 523, 659, 784, 784, 784], 160);
+}
+function updateKidEnding(dt) {
+  const t = (K.endT += dt), ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+  const sp = santa.g.position;
+  // 1) 루돌프는 길 가운데로 가서 앞(-z)을 보고 서고, 산타 썰매가 하늘에서 내려와 뒤에 섬
+  const a = ease(t / 2.5);
+  R.x = K.rx0 + (1 - K.rx0) * a; R.z = K.rz0 + (-5 - K.rz0) * a;
+  let df = 0 - R.face; df = Math.atan2(Math.sin(df), Math.cos(df)); R.face += df * Math.min(1, dt * 5);
+  R.spd = t < 2.5 ? 4 : 0; R.jy = 0; R.jvy = 0; R.inv = 0;
+  const d = ease(t / 3);
+  sp.set(1, 14 * (1 - d) + Math.sin(t * 2) * 0.2 * (1 - d), -70 + 71.5 * d);
+  santa.armR.rotation.z = Math.sin(time * 6) * 0.4;
+  if (t > 3 && !K.said) { K.said = true; showMsg('고마워, 꼬마야! 메리 크리스마스! 🎄', 3); }
+  // 2) 함께 하늘로 날아감
+  const f = ease((t - 4.5) / 4.5);
+  if (t > 4.5) {
+    R.spd = 10;
+    R.flyY = f * 16; R.z = -5 - f * 70;
+    sp.set(1, R.flyY * 0.8, R.z + 6.5);
+  }
+  setReins(sp); reins.visible = t > 3;
+  animRudolph(dt);
+  // 아이는 양팔 들고 폴짝폴짝 손 흔들기
+  const b = Math.abs(Math.sin(t * 7));
+  P.g.position.y = b * 0.6;
+  P.arms[0].rotation.set(0, 0, -2.6 + Math.sin(t * 14) * 0.25); P.arms[1].rotation.set(0, 0, 2.6 - Math.sin(t * 14) * 0.25);
+  P.arms[0].children[1].visible = false; P.cookie.visible = false;
+  if (t > 9.5) endKid(true);
+}
+function endKid(timeUp) {
+  state = timeUp ? 'win' : 'over'; R.spd = 0;
+  const stats = `<p>점수 ${score}</p><p>눈덩이 맞힘 ${K.hits}번 (×${KID_HIT_SCORE}) · 쿠키 맞힘 ${K.cookies}번 (×${COOKIE_SCORE}) · 물리친 괴물 ${K.monsters}마리 · 난이도 ${D.name}</p>`;
+  if (timeUp) { melody([523, 659, 784, 1047], 120); showPanel(`<h1 style="color:#ffd54f">⏰ 체험 끝!</h1>${stats}<p>산타와 루돌프가 함께 하늘로 날아갔어요! 🎅🦌</p>${END_BUTTONS}`); }
+  else { melody([392, 330, 262], 180); showPanel(`<h1 style="color:#90caf9">루돌프가 지쳤어요 😵</h1>${stats}<p>쿠키를 더 자주 주면 더 오래 놀 수 있어요!</p>${END_BUTTONS}`); }
 }
 
 // ================= 화면 정보 =================
 function updateHUD() {
-  $('hearts').textContent = '❤'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, MAX_LIVES - lives));
+  const kid = mode === 'kid';
+  $('hearts').innerHTML = (kid ? '🦌 ' : '') + '❤'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, MAX_LIVES - lives)) + (!kid && shields > 0 ? `<span class="sh">🛡×${shields}</span>` : '');
+  $('rowCoin').style.display = kid ? 'none' : '';
+  $('coins').textContent = SAVE.coins;
+  shieldBall.visible = !kid && shields > 0 && state === 'play';
+  shieldBall.position.set(R.x, 1.3 + R.jy, R.z);
   $('score').textContent = score;
   $('deliv').textContent = delivered;
-  const ready = Math.max(0, Math.min(1, 1 - shootCd / SHOOT_WAIT));
+  $('rowDeliv').style.display = kid ? 'none' : '';
+  $('rowTime').style.display = kid ? '' : 'none';
+  $('timeLeft').textContent = Math.ceil(Math.max(0, K.time));
+  $('prog').style.display = kid ? 'none' : '';
+  const ready = Math.max(0, Math.min(1, 1 - (kid ? K.cookieCd / COOKIE_WAIT : shootCd / SHOOT_WAIT)));
+  $('cannonLbl').textContent = kid ? '쿠키' : '대포';
   $('cannonFill').style.width = ready * 100 + '%';
   $('cannonFill').style.background = ready >= 1 ? '#69f0ae' : '#ffb74d';
-  $('cannonTxt').textContent = ready >= 1 ? '준비!' : '장전 중';
+  $('cannonTxt').textContent = ready >= 1 ? '준비!' : (kid ? '굽는 중' : '장전 중');
   const pr = Math.min(1, dist / GOAL) * 100;
   $('progFill').style.width = pr + '%'; $('progDot').style.left = pr + '%';
   $('progBoss').style.left = (BOSS_AT.snow / GOAL * 100) + '%'; $('progBoss').textContent = bossesDone.snow ? '✔' : '☃';
@@ -1009,14 +1469,21 @@ function loop(now) {
   const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
   last = now;
   update(dt);
-  camX += (R.x * 0.55 - camX) * Math.min(1, dt * 5);
   const sh = shake > 0 ? shake * 0.6 : 0;
-  camera.position.set(camX + rand(-sh, sh), 5.6 + rand(-sh, sh), 9.5);
-  camera.lookAt(camX * 0.8, 1.2, -14);
+  if (mode === 'kid' && state !== 'title') {   // 길가 아이 어깨 뒤에서 길을 보는 카메라
+    camera.position.set(KID_X - 6 + rand(-sh, sh), 6 + rand(-sh, sh), 8);
+    camera.lookAt(0, 2, -12);
+  } else {
+    camX += (R.x * 0.55 - camX) * Math.min(1, dt * 5);
+    const lift = R.flyY / 8;   // 하늘을 날면 카메라도 같이 올라감
+    camera.position.set(camX + rand(-sh, sh), 5.6 + lift * 6.4 + rand(-sh, sh), 9.5 + lift * 4);
+    camera.lookAt(camX * 0.8, 1.2 + lift * 5.3, -14);
+  }
   renderer.render(scene, camera);
   updateHUD();
   requestAnimationFrame(loop);
 }
+showTitle();
 requestAnimationFrame(loop);
 </script>
 </body>
