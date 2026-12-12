@@ -51,7 +51,7 @@
   <div id="panel"></div>
   <div id="touch">
     <div><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button></div>
-    <div><button data-k="KeyX">🎁<br>배달</button><button data-k="Space">⤴<br>점프</button><button data-k="Fire">💥<br>대포</button></div>
+    <div><button data-k="KeyR">🎁<br>배달</button><button data-k="Space">⤴<br>점프</button><button data-k="Fire">💥<br>대포</button></div>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -465,7 +465,7 @@ function makeKidPair(z) {
 
 // ================= 입력 =================
 const keys = {};
-const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyX', 'KeyA', 'KeyD', 'Enter'];
+const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyR', 'KeyA', 'KeyD', 'Enter'];
 addEventListener('keydown', e => {
   if (GAME_KEYS.includes(e.code)) e.preventDefault();
   keys[e.code] = true;
@@ -479,7 +479,25 @@ document.querySelectorAll('#touch button').forEach(b => {
 });
 panel.addEventListener('pointerdown', () => startGame());
 // 마우스 왼쪽 클릭 = 대포 발사
-renderer.domElement.addEventListener('mousedown', e => { if (e.button === 0) keys.Fire = true; });
+// 클릭한 곳을 기억해 두고, 그쪽 방향(좌우·앞)으로 쏨. 높이는 그대로.
+let aimClick = null;
+renderer.domElement.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  aimClick = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  keys.Fire = true;
+});
+const aimRay = new THREE.Raycaster();
+function aimDir(sx, sz) {   // 대포알이 날아갈 수평 방향 (x, z)
+  if (!aimClick) return {x: 0, z: -1};
+  aimRay.setFromCamera(aimClick, camera);
+  const o = aimRay.ray.origin, d = aimRay.ray.direction;
+  const t = d.y < -0.02 ? -o.y / d.y : 120;           // 땅을 누르면 그 지점, 하늘이면 멀리
+  let dx = o.x + d.x * t - sx, dz = o.z + d.z * t - sz;
+  if (dz > -1) dz = -1;                                // 뒤로는 못 쏨
+  const len = Math.hypot(dx, dz);
+  return {x: dx / len, z: dz / len};
+}
 addEventListener('mouseup', e => { if (e.button === 0) keys.Fire = false; });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 const held = (...ks) => ks.some(k => keys[k]);
@@ -524,7 +542,7 @@ function startGame() {
   [-25, -55, -85].forEach((z, i) => houses.push(makeHouse(i % 2 ? 1 : -1, z)));
   nextHouse = 20;
   panel.style.display = 'none';
-  showMsg('산타에게 달려가자! X 로 집에 선물 배달!');
+  showMsg('산타에게 달려가자! R 로 집에 선물 배달!');
   melody([523, 659, 784]);
 }
 function showPanel(html) { panel.innerHTML = html; panel.style.display = 'flex'; stateTime = 0; }
@@ -533,10 +551,10 @@ function showMsg(m, sec = 2.5) { const e = $('msg'); e.textContent = m; e.style.
 const TITLE_HTML = `<h1>🦌 루돌프의 선물 대작전</h1>
   <p>눈덩이를 피하면서 산타에게 달려가요!</p>
   <p>◀ ▶ 방향키 (또는 A D) : 옆으로 피하기</p>
-  <p>마우스 왼쪽 클릭 : 등에 달린 선물 대포 발사 (한 번 쏘면 1.5초 기다려야 해요)</p>
+  <p>마우스 왼쪽 클릭 : 누른 쪽으로 선물 대포 발사 (한 번 쏘면 1.5초 기다려야 해요)</p>
   <p>Space : 점프! 굴러오는 큰 눈덩이와 쿠키 바퀴를 뛰어넘어요</p>
-  <p>X : 옆에 있는 집 굴뚝으로 선물 배달</p>
-  <p>큰 눈덩이는 3번 맞혀야 깨져요 · 🥕 당근을 먹으면 ❤ 회복</p>
+  <p>R : 옆에 있는 집 굴뚝으로 선물 배달</p>
+  <p>큰 눈덩이는 2번 맞혀야 깨져요 · 🥕 당근을 먹으면 ❤ 회복</p>
   <p>길가에서 눈싸움하는 아이들의 눈덩이도 조심!</p>
   <p>가는 길에 🍪 진저브래드 괴물과 ☃ 눈사람 괴물이 나타나요!</p>
   <div class="go">Enter 또는 Space 를 눌러 시작</div>`;
@@ -570,7 +588,7 @@ function hitRudolph() {
 // 눈덩이 만들기
 function addBall(o) {
   const s = makeSnowSprite(o.r * 2); s.position.set(o.x, o.y, o.z); scene.add(s);
-  const b = Object.assign({s, sprite: true, vx: 0, vy: 0, vz: 0, world: false, ground: !!o.big, hp: o.big ? 3 : 1, flash: 0, spin: rand(-3, 3)}, o);
+  const b = Object.assign({s, sprite: true, vx: 0, vy: 0, vz: 0, world: false, ground: !!o.big, hp: o.big ? 2 : 1, flash: 0, spin: rand(-3, 3)}, o);
   balls.push(b); return b;
 }
 // 눈덩이 말고 다른 던지는 물건 (젤리, 쿠키 바퀴, 석탄, 검은 선물)
@@ -621,26 +639,27 @@ function bossAttack(b) {
     else { b.burst = 3; b.burstT = 0; }
     b.cd = b.hp < b.max / 2 ? 0.9 : 1.3;
   } else {
-    if (b.pat === 0) [-3, 0, 3].forEach(o => { const v = aimVel(hx, hy, hz, R.x + o, 17); addProj(makeGift(0.6, 4), {x: hx, y: hy, z: hz, vx: v.x, vy: v.y, vz: v.z, r: 0.45}); });
-    else if (b.pat === 1) {   // 석탄 비: 한 칸만 안전
-      const safe = Math.floor(rand(0, 7));
+    // 쉬운 버전: 선물 폭탄 1개를 느리게, 석탄은 4개만 천천히, 연발은 3발
+    if (b.pat === 0) { const v = aimVel(hx, hy, hz, R.x, 12); addProj(makeGift(0.6, 4), {x: hx, y: hy, z: hz, vx: v.x, vy: v.y, vz: v.z, r: 0.45}); }
+    else if (b.pat === 1) {   // 석탄 비: 7칸 중 4칸만 떨어짐 (3칸 안전)
+      const hitSlots = [0, 1, 2, 3, 4, 5, 6].sort(() => Math.random() - 0.5).slice(0, 4);
       for (let k = 0; k < 7; k++) {
-        if (k === safe) continue;
+        if (!hitSlots.includes(k)) continue;
         const x = Math.max(-ROAD - 0.5, Math.min(ROAD + 0.5, R.x + (k - 3) * 1.8));
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.62, 20), new THREE.MeshBasicMaterial({color: 0xff1744, transparent: true, opacity: 0.7}));
         ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.06, 0); scene.add(ring);
-        addProj(new THREE.Mesh(new THREE.DodecahedronGeometry(0.38), mat(0x1a1a1a, {roughness: 0.4, emissive: 0x300000})), {x, y: 14, z: 0, vy: -13, r: 0.4, ring});
+        addProj(new THREE.Mesh(new THREE.DodecahedronGeometry(0.38), mat(0x1a1a1a, {roughness: 0.4, emissive: 0x300000})), {x, y: 14, z: 0, vy: -8, r: 0.4, ring});
       }
       beep(150, 0.3, 'sawtooth', 0.05);
-    } else { b.burst = 5; b.burstT = 0; }
-    b.cd = b.hp < b.max / 2 ? 1.0 : 1.4;
+    } else { b.burst = 3; b.burstT = 0; }
+    b.cd = b.hp < b.max / 2 ? 1.8 : 2.3;
   }
   b.pat = (b.pat + 1) % 3; b.throwT = 0.35;
   beep(220, 0.08, 'sawtooth', 0.03);
 }
 function bossBurstShot(b) {
   const [hx, hy, hz] = bossHand(b);
-  const v = aimVel(hx, hy, hz, R.x + R.vx * 0.4, b.type === 'ginger' ? 26 : 24);
+  const v = aimVel(hx, hy, hz, R.x + R.vx * 0.4, b.type === 'ginger' ? 26 : 15);
   if (b.type === 'ginger') addProj(makeGumdrop(), {x: hx, y: hy, z: hz, vx: v.x, vy: v.y, vz: v.z, r: 0.35});
   else addBall({x: hx, y: hy, z: hz, vx: v.x, vy: v.y, vz: v.z, r: 0.45});
   b.throwT = 0.15; beep(260, 0.05, 'square', 0.03);
@@ -759,7 +778,8 @@ function update(dt) {
   const fire = held('Fire');
   if (fire && !firePrev && shootCd <= 0) {
     const gft = makeGift(0.5); gft.position.set(R.x, 2.05 + R.jy, -1.1); scene.add(gft);
-    shots.push({g: gft});
+    const ad = aimDir(R.x, -1.1); aimClick = null;
+    shots.push({g: gft, dx: ad.x, dz: ad.z});
     shootCd = SHOOT_WAIT; kick = 0.2; beep(660, 0.08, 'square', 0.04);
   }
   firePrev = fire;
@@ -773,7 +793,7 @@ function update(dt) {
   if (R.jy === 0 && R.jvy < 0) R.jvy = 0;
 
   // 선물 배달 (X)
-  const xk = held('KeyX');
+  const xk = held('KeyR');
   if (xk && !xPrev) {
     let best = null, bd = 1e9;
     for (const h of houses) {
@@ -897,13 +917,13 @@ function update(dt) {
 
   // 대포 선물
   for (const s of shots) {
-    const p = s.g.position; p.z -= 42 * dt; s.g.rotation.x -= dt * 10; s.g.rotation.y += dt * 4;
-    if (p.z < -110) s.dead = true;
+    const p = s.g.position; p.x += s.dx * 42 * dt; p.z += s.dz * 42 * dt; s.g.rotation.x -= dt * 10; s.g.rotation.y += dt * 4;
+    if (p.z < -110 || Math.abs(p.x) > 40) s.dead = true;
     for (const b of balls) {
       if (b.dead || s.dead) continue;
       if (p.distanceTo(b.s.position) < b.r + 0.45) {
         s.dead = true; b.hp--; b.flash = 0.15;
-        if (b.hp > 0) { if (b.sprite) b.s.material.map = SNOW_TEX[Math.min(2, 3 - b.hp)]; burst(p.x, p.y, p.z, [0xffffff, 0xbbdefb], 6, 3); beep(500, 0.05, 'square', 0.03); }
+        if (b.hp > 0) { if (b.sprite) b.s.material.map = SNOW_TEX[2]; burst(p.x, p.y, p.z, [0xffffff, 0xbbdefb], 6, 3); beep(500, 0.05, 'square', 0.03); }
         else { b.dead = true; score += b.ground ? 30 : 10; burst(b.s.position.x, b.s.position.y, b.s.position.z, [0xffffff, 0xbbdefb], 12, 4); beep(880, 0.05, 'square', 0.03); }
       }
     }
