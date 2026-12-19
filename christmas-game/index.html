@@ -12,11 +12,27 @@
   canvas{display:block}
   #hud{position:absolute;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.7)}
   .tl{position:absolute;left:18px;top:12px;font-weight:bold;font-size:18px;line-height:1.7}
-  #hearts{font-size:26px;letter-spacing:2px;color:#ff5252}
-  #hearts .sh{color:#4fc3f7;font-size:22px;margin-left:6px}
+  .hpbar{position:relative;display:inline-block;width:170px;height:16px;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.75);border-radius:10px;overflow:hidden;vertical-align:middle;margin:0 6px}
+  .hpbar i{position:absolute;left:0;top:0;bottom:0;width:100%}
+  #hpGhost{background:#fff59d}
+  #hpFill{background:#66bb6a}
+  #hpRow{font-size:19px}
+  .sh{color:#4fc3f7;margin-left:6px}
+  #wordBox b{display:inline-block;min-width:26px;margin-right:3px;padding:0 3px;border-radius:7px;text-align:center;background:rgba(255,255,255,.15);color:rgba(255,255,255,.35)}
+  #wordBox b.got{background:#fff}
+  #wordBox .rb{font-style:normal;background:linear-gradient(180deg,#ff1744,#ff9100,#ffea00,#00e676,#2979ff,#651fff,#d500f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #wordBox .fever{font-size:20px;background:linear-gradient(90deg,#ff1744,#ff9100,#ffea00,#00e676,#2979ff,#d500f9);-webkit-background-clip:text;background-clip:text;color:transparent;animation:blink .4s infinite}
+  #cross{display:none;position:absolute;left:50%;top:50%;width:40px;height:40px;transform:translate(-50%,-50%)}
+  #cross::before,#cross::after{content:'';position:absolute;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.55);border-radius:2px}
+  #cross::before{left:18px;top:0;width:4px;height:40px}
+  #cross::after{left:0;top:18px;width:40px;height:4px}
+  #pauseBox{display:none;position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);padding:22px 40px;border-radius:20px;background:rgba(5,10,35,.75);border:2px solid rgba(255,255,255,.6);color:#fff;font-size:clamp(30px,5vw,48px);font-weight:bold;text-align:center}
+  #pauseBox small{display:block;font-size:16px;font-weight:normal;margin-top:8px;opacity:.85}
   #panel .shop{margin-top:16px;padding:12px 16px;border-radius:16px;background:rgba(255,213,79,.12);border:2px solid rgba(255,213,79,.5)}
   #panel .shop h3{margin:0 0 8px;color:#ffd54f;font-size:clamp(17px,2.4vw,22px)}
-  #panel button.buy{width:min(230px,80vw);padding:10px 12px}
+  #panel .dice{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:8px 40px;justify-content:center}
+  #panel button.buy{width:100%;padding:7px 10px;font-size:clamp(14px,1.9vw,17px)}
+  #panel button.buy small{margin-top:2px}
   #panel button.buy:disabled{opacity:.45;cursor:default}
   .bar{display:inline-block;width:110px;height:12px;background:rgba(255,255,255,.25);border-radius:6px;vertical-align:middle;overflow:hidden;margin:0 6px}
   .bar i{display:block;height:100%;width:100%;background:#69f0ae}
@@ -59,7 +75,9 @@
 <div id="wrap">
   <div id="hud">
     <div class="tl">
-      <div id="hearts">❤❤❤❤❤</div>
+      <div id="hpRow"><span id="hpLbl">체력</span><span class="hpbar"><i id="hpGhost"></i><i id="hpFill"></i></span><span id="hpTxt">100%</span><span id="shTxt" class="sh"></span></div>
+      <div id="rowTired">피로 <span class="bar"><i id="tiredFill"></i></span><span id="tiredTxt">0/20집</span></div>
+      <div id="rowWord">🌈 <span id="wordBox"></span></div>
       <div id="rowDash" style="display:none">대쉬 <span class="bar"><i id="dashFill"></i></span><span id="dashTxt">준비!</span></div>
       <div id="rowCoin">코인 🪙 <span id="coins">0</span></div>
       <div>점수 <span id="score">0</span></div>
@@ -71,6 +89,8 @@
     <div id="bossBox"><span id="bossName"></span><div id="bossBar"><div id="bossFill"></div></div></div>
     <div id="msg"></div>
     <div id="flash"></div>
+    <div id="cross"></div>
+    <div id="pauseBox">⏸ 일시정지<small>Shift 를 누르면 계속해요 · 클릭하면 마우스가 다시 가운데 고정 · Esc 처음 화면</small></div>
   </div>
   <div id="panel"></div>
   <div id="touch">
@@ -98,18 +118,171 @@ const BIG_DMG = 2;        // 큰 눈덩이에 맞으면 하트 2개
 // 상점: 코인으로 사는 강화 (내 컴퓨터 브라우저에 저장돼요)
 const SHOP = {
   breakOne: {name: '💥 큰 눈덩이 한 방', desc: '큰 눈덩이를 1번만 맞혀도 깨져요', max: 1, price: [10]},
-  reduce:   {name: '🧤 데미지 줄이기',  desc: '큰 눈덩이 데미지 ❤2 → ❤1',     max: 1, price: [12]},
+  reduce:   {name: '🧤 데미지 줄이기',  desc: '큰 눈덩이 데미지 체력 40% → 20%',     max: 1, price: [12]},
   shield:   {name: '🛡 보호막',         desc: '게임 시작 때 공격을 막아 주는 보호막 +1개', max: 3, price: [5, 10, 15]},
-  dash:     {name: '💨 대쉬',           desc: 'Shift 로 1.5초 빨리 달리기 + 무적 (2단계: 충전 8→5초)', max: 2, price: [8, 14]},
+  dash:     {name: '💨 대쉬',           desc: 'Q 로 1.5초 빨리 달리기 (2단계: 충전 8→5초)', max: 2, price: [8, 14]},
+  tired:    {name: '😴 피로 줄이기',    desc: '쓰러질 때까지 갈 수 있는 집 +5 (20→25→30)', max: 2, price: [6, 12]},
   crit:     {name: '⚡ 치명타',         desc: '대포가 확률로 2배 데미지 (15% → 25% → 35%)', max: 3, price: [6, 12, 18]},
 };
 const CRIT_RATE = [0, 0.15, 0.25, 0.35];
 const DASH_TIME = 1.5, DASH_CD = [0, 8, 5];
 const ARMY_AT = [300, 800, 1350];   // 작은 진저브레드 군단이 몰려오는 거리
 const SAVE_KEY = 'rudolph-gift-save';
-let SAVE = {coins: 0, upg: {breakOne: 0, reduce: 0, shield: 0, dash: 0, crit: 0}};
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) SAVE = {coins: s.coins | 0, upg: Object.assign(SAVE.upg, s.upg)}; } catch (e) {}
-function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) {} }
+// 코인·업그레이드는 게임 오버 뒤 다시 하기에는 남지만, 게임을 새로 열면 처음부터 (저장 안 함)
+let SAVE = {coins: 0, upg: {breakOne: 0, reduce: 0, shield: 0, dash: 0, tired: 0, crit: 0}};
+try { localStorage.removeItem(SAVE_KEY); } catch (e) {}   // 예전에 저장된 것도 지움
+function saveGame() {}
+const TIRED_MAX = 20;      // 당근 없이 20집을 지나면 너무 피곤해서 길에 누움
+const tiredMax = () => TIRED_MAX + 5 * SAVE.upg.tired;   // 피로 줄이기 업그레이드로 +5집씩
+const NAP_TIME = 3;        // 3초 쉬고 다시 출발
+const CARROT_HEAL = 0.4;   // 당근 = 체력 8% (체력 5칸 중 0.4칸)
+let tiredHouses = 0, napT = 0, paused = false, hpShow = 5, hpGhost = 5;
+// 🌈 피버 타임: 길에 나오는 무지개 글자를 모아 크리스마스 단어를 완성하면 5초 동안 엄청 빠르고 무적
+const FEVER_WORDS = ['SANTA', 'GIFT', 'SNOW', 'STAR', 'TREE', 'BELL', 'XMAS', 'NOEL', 'SLEIGH', 'CANDY', 'HOLLY', 'MERRY', 'CAROL', 'ANGEL', 'SOCKS', 'RUDOLPH', 'JINGLE', 'COOKIE', 'WREATH', 'CANDLE', 'CHIMNEY', 'RIBBON', 'CHRISTMAS'];   // 모두 4글자 이상
+let wordBag = [], letterPtr = 0, lastLetter = '', feverWord = '', starT = 0;   // starT: CHRISTMAS 피버가 끝난 뒤 3초 무적
+const STAR_TIME = 3;   // 단어는 다 나올 때까지 겹치지 않게, 글자는 매번 다르게
+const RAINBOW = [0xff1744, 0xff9100, 0xffea00, 0x00e676, 0x2979ff, 0x651fff, 0xd500f9];
+const FEVER_TIME = 5, FEVER_SPEED = 2.8;   // 대쉬(1.9배)보다 빠름
+let word = [], wordGot = [], wordColor = [], letters = [], nextLetter = 3, feverT = 0;
+const LETTER_TEX = {};
+// 입체 네온 글자: 글꼴을 불러오면 3D 글자, 못 불러오면 그림 글자로 대신
+let NEON_FONT = null;
+try { new THREE.FontLoader().load('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/fonts/helvetiker_bold.typeface.json', ft => NEON_FONT = ft); } catch (e) {}
+const NEON_GEO = {}, NEON_MAT = {}, GLOW_TEX = {};
+const colsOf = c => c === 'rainbow' ? RAINBOW : [c];
+const rainbowAt = (u, l = 0.55) => new THREE.Color().setHSL(Math.max(0, Math.min(1, u)) * 0.83, 1, l);   // 0 빨강 → 1 보라
+function glowTex(col) {   // 글자 뒤에서 번지는 네온 빛
+  if (GLOW_TEX[col]) return GLOW_TEX[col];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  if (col === 'rainbow') {   // 무지개 빛: 위에서 아래로 빨주노초파남보
+    const lin = x.createLinearGradient(0, 8, 0, 120);
+    for (let i = 0; i <= 6; i++) { const k = rainbowAt(i / 6); lin.addColorStop(i / 6, `rgb(${k.r * 255 | 0},${k.g * 255 | 0},${k.b * 255 | 0})`); }
+    x.fillStyle = lin; x.fillRect(0, 0, 128, 128);
+    const mask = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+    mask.addColorStop(0, 'rgba(0,0,0,.9)'); mask.addColorStop(0.35, 'rgba(0,0,0,.45)'); mask.addColorStop(1, 'rgba(0,0,0,0)');
+    x.globalCompositeOperation = 'destination-in'; x.fillStyle = mask; x.fillRect(0, 0, 128, 128);
+    return GLOW_TEX[col] = new THREE.CanvasTexture(c);
+  }
+  const k = new THREE.Color(col), rgb = `${k.r * 255 | 0},${k.g * 255 | 0},${k.b * 255 | 0}`;
+  const g = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+  g.addColorStop(0, `rgba(${rgb},.9)`); g.addColorStop(0.35, `rgba(${rgb},.45)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  return GLOW_TEX[col] = new THREE.CanvasTexture(c);
+}
+function makeNeonLetter(ch, col) {
+  const g = new THREE.Group();
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex(col), transparent: true, depthWrite: false}));
+  glow.scale.setScalar(4.6); g.add(glow);
+  if (!NEON_FONT) {   // 글꼴이 아직 없으면 그림 글자
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({map: letterTex(ch, col)})); s.scale.setScalar(2.3); g.add(s);
+    return g;
+  }
+  if (!NEON_GEO[ch]) {
+    const geo = new THREE.TextGeometry(ch, {font: NEON_FONT, size: 1.5, height: 0.45, curveSegments: 6, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 2});
+    geo.center(); NEON_GEO[ch] = geo;
+  }
+  if (col === 'rainbow') {
+    const key = ch + '_rb';
+    if (!NEON_GEO[key]) {
+      const geo = NEON_GEO[ch].clone(); geo.computeBoundingBox();
+      const bb = geo.boundingBox, pos = geo.attributes.position, cols = [];
+      for (let i = 0; i < pos.count; i++) { const u = (bb.max.y - pos.getY(i)) / (bb.max.y - bb.min.y || 1); const k = rainbowAt(u); cols.push(k.r, k.g, k.b); }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      NEON_GEO[key] = geo;
+      NEON_MAT.rainbow = NEON_MAT.rainbow || [new THREE.MeshBasicMaterial({vertexColors: true}), new THREE.MeshBasicMaterial({vertexColors: true, color: 0xbbbbbb})];
+      NEON_MAT.rainbowo = NEON_MAT.rainbowo || new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.BackSide, transparent: true, opacity: 0.85});
+    }
+    const rim = new THREE.Mesh(NEON_GEO[key], NEON_MAT.rainbowo); rim.scale.set(1.13, 1.13, 1.25); g.add(rim);
+    const m = new THREE.Mesh(NEON_GEO[key], NEON_MAT.rainbow); g.add(m); g.userData.mesh = m;
+    return g;
+  }
+  if (!NEON_MAT[col]) {
+    const c = new THREE.Color(col);
+    NEON_MAT[col] = [new THREE.MeshBasicMaterial({color: c.clone().lerp(new THREE.Color(0xffffff), 0.7)}),   // 앞면: 하얗게 빛나는 네온관
+                     new THREE.MeshBasicMaterial({color: c})];                                                  // 옆면: 진한 네온 색
+    NEON_MAT[col + 'o'] = new THREE.MeshBasicMaterial({color: c, side: THREE.BackSide, transparent: true, opacity: 0.85});   // 둘레 네온 테두리
+  }
+  const rim = new THREE.Mesh(NEON_GEO[ch], NEON_MAT[col + 'o']); rim.scale.set(1.13, 1.13, 1.25); g.add(rim);
+  const m = new THREE.Mesh(NEON_GEO[ch], NEON_MAT[col]); g.add(m); g.userData.mesh = m;
+  return g;
+}
+function letterTex(ch, col) {
+  const key = ch + col; if (LETTER_TEX[key]) return LETTER_TEX[key];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  let hex;
+  if (col === 'rainbow') { hex = x.createLinearGradient(0, 26, 0, 106); for (let i = 0; i <= 6; i++) { const k = rainbowAt(i / 6); hex.addColorStop(i / 6, `rgb(${k.r * 255 | 0},${k.g * 255 | 0},${k.b * 255 | 0})`); } }
+  else hex = '#' + col.toString(16).padStart(6, '0');
+  x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(64, 64, 60, 0, Math.PI * 2); x.fill();
+  x.lineWidth = 8; x.strokeStyle = hex; x.stroke();
+  x.font = '900 84px "Arial Black", "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.lineWidth = 6; x.strokeStyle = '#fff'; x.strokeText(ch, 64, 68);
+  x.fillStyle = hex; x.fillText(ch, 64, 68);
+  return LETTER_TEX[key] = new THREE.CanvasTexture(c);
+}
+function newWord(force) {
+  if (force) wordBag.push(force);   // 정해진 단어로 바꾸기 (악마 산타 때 CHRISTMAS)
+  else if (!wordBag.length) {   // 주머니에 단어를 섞어 넣고 하나씩 꺼냄 (다 쓰면 다시 섞음)
+    wordBag = FEVER_WORDS.slice().sort(() => Math.random() - 0.5);
+    if (wordBag[wordBag.length - 1] === word.join('')) wordBag.unshift(wordBag.pop());
+  }
+  const w = wordBag.pop();
+  word = [...w]; letterPtr = Math.floor(Math.random() * word.length); lastLetter = ''; wordGot = word.map(() => false);
+  if (w === 'CHRISTMAS') wordColor = word.map(() => 'rainbow');   // CHRISTMAS 는 글자 한 개 한 개가 무지개 색
+  else { const off = Math.floor(Math.random() * RAINBOW.length); wordColor = word.map((_, i) => RAINBOW[(off + i) % RAINBOW.length]); }
+}
+function spawnLetter() {
+  // 단어 글자를 돌아가며 내보냄: 아직 못 모은 글자 먼저, 바로 전과 같은 글자는 피함
+  const onRoad = letters.map(l => l.idx), L = word.length;
+  const order = word.map((_, k) => (letterPtr + k) % L).filter(i => !onRoad.includes(i));
+  const idx = order.find(i => !wordGot[i] && word[i] !== lastLetter)
+    ?? order.find(i => word[i] !== lastLetter)
+    ?? order[0];
+  if (idx === undefined) return;
+  letterPtr = (idx + 1) % L; lastLetter = word[idx];
+  const s = makeNeonLetter(word[idx], wordColor[idx]);
+  s.position.set(rand(-ROAD + 0.5, ROAD - 0.5), 1.5, -110); scene.add(s);
+  letters.push({s, idx, t: rand(0, 6)});
+}
+function updateLetters(dt, mv) {
+  // 😈 악마 산타와 싸울 때는 글자가 무조건 CHRISTMAS
+  const evil = !!(boss && boss.type === 'evil');
+  if (evil && feverT <= 0 && word.join('') !== 'CHRISTMAS') {
+    letters.forEach(l => { scene.remove(l.s); l.s.children[0].material.dispose(); }); letters = [];
+    newWord('CHRISTMAS'); nextLetter = 1.5;
+    showMsg('🌈 악마 산타를 이기려면 CHRISTMAS 를 모아요!', 2);
+  }
+  const ginger = !!(boss && boss.type === 'ginger');   // 진저브레드 괴물 때는 글자가 나오고, 눈사람 괴물 때는 안 나옴
+  if ((evil || ginger || (!boss && !santa)) && feverT <= 0 && napT <= 0 && (nextLetter -= dt) <= 0) { spawnLetter(); nextLetter = rand(3.0, 4.4); }
+  for (const l of letters) {
+    l.t += dt; const p = l.s.position;
+    p.z += mv; p.y = 2.4 + Math.sin(l.t * 3) * 0.3;
+    l.s.rotation.y = Math.sin(l.t * 2.2) * 0.6;   // 좌우로 돌며 입체감
+    l.s.children[0].material.opacity = 0.75 + Math.sin(l.t * 9) * 0.25;   // 네온이 깜빡깜빡
+    if (Math.abs(p.x - R.x) < 1.3 && Math.abs(p.z - R.z) < 1.3 && Math.abs(p.y - (1.3 + R.jy)) < 1.6) {
+      l.dead = true;
+      if (wordGot[l.idx]) {   // 이미 모은 글자 = 보너스 점수
+        score += 20; burst(p.x, p.y, p.z, [...colsOf(wordColor[l.idx]), 0xffffff], 8, 3);
+        beep(900, 0.05, 'triangle', 0.04); showMsg(`🌈 '${word[l.idx]}' 보너스 +20`, 0.8);
+        continue;
+      }
+      wordGot[l.idx] = true;
+      burst(p.x, p.y, p.z, [...colsOf(wordColor[l.idx]), 0xffffff], 14, 4);
+      const n = wordGot.filter(Boolean).length;
+      beep(600 + n * 150, 0.09, 'triangle', 0.05);
+      if (n >= word.length) startFever();
+      else showMsg(`🌈 '${word[l.idx]}' 모았다! (${n}/${word.length}) 「${word.join('')}」`, 1.2);
+    }
+    if (p.z > 12) l.dead = true;
+  }
+  letters = letters.filter(l => { if (l.dead) { scene.remove(l.s); l.s.children[0].material.dispose(); } return !l.dead; });
+}
+function startFever() {
+  showMsg(`🌈 「${word.join('')}」 완성! 피버 타임! 엄청 빠르고 무적! 🌈`, 2);
+  feverT = FEVER_TIME; dashT = 0; feverWord = word.join('');
+  melody([523, 659, 784, 1047, 1319], 70);
+  letters.forEach(l => { scene.remove(l.s); l.s.children[0].material.dispose(); }); letters = [];
+  newWord(boss && boss.type === 'evil' ? 'CHRISTMAS' : undefined);   // 악마 산타와 싸우는 중이면 다음 단어도 CHRISTMAS
+}
 let coinT = 0, coinsRun = 0, shields = 0, dashT = 0, dashCd = 0, minis = [], armyDone = 0;
 const HELP_HEAL_NEED = 3; // 루돌프 모드: 쿠키 3개를 받아야 하트 1개 회복
 const SHOOT_WAIT = 1.5;   // 대포 한 번 쏘면 1.5초 기다리기
@@ -548,14 +721,22 @@ let helpCookies = [];   // 루돌프 모드에서 아이들이 던져 주는 쿠
 
 // ================= 입력 =================
 const keys = {};
-const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyR', 'KeyA', 'KeyD', 'KeyE', 'Enter', 'ShiftLeft', 'ShiftRight'];
+const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyR', 'KeyA', 'KeyD', 'KeyE', 'Enter', 'ShiftLeft', 'ShiftRight', 'KeyQ'];
 addEventListener('keydown', e => {
   if (GAME_KEYS.includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if ((e.code === 'Enter' || e.code === 'Space') && state !== 'play') startGame();
   if (e.code === 'Escape' && state !== 'title') showTitle();
+  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat && state === 'play') setPause(!paused);
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { if (state === 'play') setPause(true); });   // 다른 창을 보면 자동으로 멈춤
+function setPause(p) {
+  paused = p;
+  $('pauseBox').style.display = p ? 'block' : 'none';
+  if (!p) { firePrev = jumpPrev = xPrev = cookiePrev = true; aimClick = cookieClick = null; last = 0; }   // 멈춘 동안 누른 건 무시
+  beep(p ? 300 : 600, 0.08, 'triangle', 0.04);
+}
 document.querySelectorAll('#touch button').forEach(b => {
   const k = b.dataset.k;
   b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; });
@@ -576,13 +757,21 @@ let aimClick = null, cookieClick = null;
 renderer.domElement.addEventListener('mousedown', e => {
   const r = renderer.domElement.getBoundingClientRect();
   const v = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  if (mode === 'rudolph' && state === 'play') {   // 루돌프 모드: 마우스는 가운데 고정, 십자가가 가리키는 곳으로 발사
+    v.set(0, 0);
+    if (document.pointerLockElement !== renderer.domElement && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock();
+  }
   if (e.button === 0) { aimClick = v; keys.Fire = true; }
   if (e.button === 2) { cookieClick = v; keys.Cookie = true; }
 });
 addEventListener('mouseup', e => { if (e.button === 2) keys.Cookie = false; });
+// 마우스 고정이 풀리면(Esc 등) 일시정지
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement && state === 'play' && mode === 'rudolph' && !paused) setPause(true);
+});
 const aimRay = new THREE.Raycaster();
 function aimDir(sx, sz) {   // 대포알이 날아갈 수평 방향 (x, z)
-  if (!aimClick) return {x: 0, z: -1};
+  if (!aimClick || mode === 'rudolph') return {x: 0, z: -1};   // 루돌프 모드: 선물은 대포에서 바로 앞으로
   aimRay.setFromCamera(aimClick, camera);
   const o = aimRay.ray.origin, d = aimRay.ray.direction;
   const t = d.y < -0.02 ? -o.y / d.y : 120;           // 땅을 누르면 그 지점, 하늘이면 멀리
@@ -635,6 +824,23 @@ const melody = (notes, gap = 110) => notes.forEach((n, i) => setTimeout(() => be
 
 // ================= 게임 상태 =================
 const R = Object.assign(makeRudolph(), {x: 0, z: 0, vx: 0, inv: 0, run: 0, jy: 0, jvy: 0, flyY: 0, face: 0, spd: 0, wait: 0, tgt: null});
+// 🥶 동상: 큰 눈덩이에 맞으면 느려지고 몸이 파랗게 얼어요. 당근을 먹어야만 풀려요
+const FROST_TIME = 1, FROST_SLOW = 0.55, FROST_COL = new THREE.Color(0x6fd0ff);
+let frostT = 0;
+R.mats = [];
+{ const copy = new Map();
+  R.g.traverse(o => {
+    if (!o.isMesh) return;
+    if (!copy.has(o.material)) { const m = o.material.clone(); m.userData.base = m.color.clone(); copy.set(o.material, m); R.mats.push(m); }
+    o.material = copy.get(o.material);
+  });
+  if (copy.has(R.noseMat)) R.noseMat = copy.get(R.noseMat); }
+function setFrostLook(k) {   // k: 0 = 원래 색, 1 = 꽁꽁 언 파란색
+  for (const m of R.mats) {
+    m.color.copy(m.userData.base).lerp(FROST_COL, k * 0.7);
+    if (m.emissive && m !== R.noseMat) m.emissive.setRGB(0, 0.12 * k, 0.3 * k);
+  }
+}
 let state = 'title', time = 0, stateTime = 0;
 let speed = 0, dist = 0, score = 0, lives = MAX_LIVES, delivered = 0;
 let shootCd = 0, firePrev = true, jumpPrev = true, xPrev = true, cookiePrev = true, kick = 0, shake = 0, camX = 0, msgTimer = 0;
@@ -650,7 +856,8 @@ function clearWorld() {
   [...balls, ...shots, ...flyGifts, ...carrots, ...houses, ...parts].forEach(o => { scene.remove(o.g || o.s); if (o.ring) scene.remove(o.ring); });
   if (boss) scene.remove(boss.g);
   if (santa) scene.remove(santa.g);
-  minis.forEach(m => scene.remove(m.g)); minis = []; dashT = 0;
+  minis.forEach(m => scene.remove(m.g)); minis = []; dashT = 0; feverT = 0; starT = 0;
+  letters.forEach(l => { scene.remove(l.s); l.s.children[0].material.dispose(); }); letters = [];
   camera.fov = 60; camera.updateProjectionMatrix();
   kidBalls.forEach(b => scene.remove(b.s));
   helpCookies.forEach(c => { scene.remove(c.s); scene.remove(c.ring); }); helpCookies = []; helpCookieBits = 0;
@@ -662,6 +869,8 @@ function resetRudolph() {
   R.g.rotation.set(0, 0, 0); R.g.visible = true;
 }
 function showTitle() {
+  frostT = 0; setFrostLook(0);
+  paused = false; $('pauseBox').style.display = 'none'; napT = 0;
   clearWorld(); resetRudolph();
   state = 'title'; P.g.visible = P.fort.visible = false;
   const db = Object.entries(DIFF).map(([k, v]) => `<button data-diff="${k}" class="${k === diff ? 'on' : ''}">${v.name}</button>`).join('');
@@ -669,10 +878,10 @@ function showTitle() {
     <p class="lbl">난이도</p><div class="row">${db}</div>
     <p class="lbl">모드를 골라 시작해요</p>
     <div class="row">
-      <button class="mode" data-mode="rudolph">🦌 루돌프 모드<small>눈덩이를 피하고 괴물을 물리치며 산타에게!</small><small>←→ 이동 · 클릭 대포 · Space 점프 · R 배달${SAVE.upg.dash ? ' · Shift 대쉬' : ''}</small></button>
-      <button class="mode" data-mode="kid">🧒 아이로 체험<small>루돌프를 눈덩이로 맞히면 +${KID_HIT_SCORE}<br>쿠키를 주면 루돌프 ❤ 회복 +${COOKIE_SCORE}<br>괴물이 나오면 쿠키로 공격해 루돌프를 도와요!</small><small>길가 눈 요새에서 · 클릭 눈덩이 · 오른쪽 클릭(E) 쿠키</small></button>
+      <button class="mode" data-mode="rudolph">🦌 루돌프 모드<small>눈덩이를 피하고 괴물을 물리치며 산타에게!</small><small>←→ 이동 · 클릭 대포 · Space 점프 · R 배달${SAVE.upg.dash ? ' · Q 대쉬' : ''} · Shift 일시정지</small></button>
+      <button class="mode" data-mode="kid">🧒 아이로 체험<small>루돌프를 눈덩이로 맞히면 +${KID_HIT_SCORE}<br>쿠키를 주면 루돌프 체력 +20% +${COOKIE_SCORE}<br>괴물이 나오면 쿠키로 공격해 루돌프를 도와요!</small><small>길가 눈 요새에서 · 클릭 눈덩이 · 오른쪽 클릭(E) 쿠키 · Shift 일시정지</small></button>
     </div>
-    <p class="tip">큰 눈덩이는 ${SAVE.upg.breakOne ? 1 : 2}번 맞혀야 깨지고 맞으면 ❤${BIG_DMG - SAVE.upg.reduce} · 5초 버티면 🪙1 (가진 코인 ${SAVE.coins}) · 🥕 당근 = ❤ 회복 · 🍪 진저브래드와 ☃ 눈사람 괴물 조심!</p>
+    <p class="tip">큰 눈덩이는 ${SAVE.upg.breakOne ? 1 : 2}번 맞혀야 깨지고 맞으면 체력 -${(BIG_DMG - SAVE.upg.reduce) * 20}% · 5초 버티면 🪙1 (가진 코인 ${SAVE.coins}) · 🥕 당근 = 체력 +8% · 피로 싹 (당근 없이 ${tiredMax()}집이면 쓰러져요) · 🌈 무지개 글자로 단어를 완성하면 피버 타임! · 🍪 진저브래드와 ☃ 눈사람 괴물 조심!</p>
     <div class="go">Enter 를 누르면 ${mode === 'kid' ? '아이로 체험' : '루돌프 모드'}로 시작</div>`);
   stateTime = 1;
 }
@@ -683,7 +892,7 @@ function shopHTML() {
     const lvTxt = it.max > 1 ? ` (${lv}/${it.max})` : '';
     return `<button class="buy" data-buy="${k}" ${done || SAVE.coins < price ? 'disabled' : ''}>${it.name}${lvTxt}<small>${it.desc}</small><small>${done ? '✔ 다 샀어요' : '🪙 ' + price}</small></button>`;
   }).join('');
-  return `<div class="shop"><h3>🪙 코인 상점 · 가진 코인 ${SAVE.coins}개 (이번 판 +${coinsRun})</h3><div class="row">${items}</div></div>`;
+  return `<div class="shop"><h3>🪙 코인 상점 · 가진 코인 ${SAVE.coins}개 (이번 판 +${coinsRun})</h3><div class="dice">${items}</div></div>`;
 }
 function showEnd() { msgTimer = 0; $('msg').style.opacity = 0; showPanel(endHead + shopHTML() + END_BUTTONS); }
 function buyUpgrade(k) {
@@ -710,6 +919,8 @@ function startGame(force) {
   shootCd = 0; firePrev = true; jumpPrev = true; xPrev = true; cookiePrev = true; bossesDone = {};
   aimClick = null; cookieClick = null;
   coinT = 0; coinsRun = 0; shields = mode === 'rudolph' ? SAVE.upg.shield : 0; dashT = 0; dashCd = 0; armyDone = 0;
+  feverT = 0; starT = 0; nextLetter = 3; newWord(); frostT = 0; setFrostLook(0);
+  tiredHouses = 0; napT = 0; hpShow = hpGhost = MAX_LIVES; paused = false; $('pauseBox').style.display = 'none';
   const kid = mode === 'kid';
   P.g.visible = P.fort.visible = kid;
   P.arms.forEach(a => a.rotation.set(0, 0, 0)); P.cookie.visible = true;
@@ -748,9 +959,10 @@ function burst(x, y, z, colors, n = 14, sp = 5) {
     parts.push({g: m, vx: Math.cos(a) * Math.cos(b) * v, vy: Math.sin(b) * v + 2, vz: Math.sin(a) * Math.cos(b) * v, life: rand(0.6, 1.1)});
   }
 }
-function hitRudolph(dmg = 1) {
+function hitRudolph(dmg = 1, big = false) {
   if (R.inv > 0 || state !== 'play') return;
-  if (mode === 'rudolph' && dashT > 0) { burst(R.x, 1.5 + R.jy, R.z - 1, [0xb3e5fc, 0xffffff], 8, 4); return; }   // 대쉬 중엔 무적: 부딪힌 것이 부서짐
+  if (mode === 'rudolph' && napT > 0) return;
+  if (mode === 'rudolph' && (feverT > 0 || starT > 0)) { burst(R.x, 1.5 + R.jy, R.z - 1, RAINBOW, 10, 5); return; }   // 피버 타임엔 무적: 부딪힌 것이 부서짐
   if (mode === 'rudolph' && shields > 0) {   // 보호막이 대신 막아 줌
     shields--; R.inv = 1.0; shake = 0.2;
     burst(R.x, 1.5 + R.jy, R.z, [0x4fc3f7, 0xb3e5fc, 0xffffff], 20, 5);
@@ -759,7 +971,11 @@ function hitRudolph(dmg = 1) {
     return;
   }
   lives -= dmg; R.inv = 1.5; shake = dmg > 1 ? 0.8 : 0.5;
-  if (dmg > 1) showMsg(`큰 눈덩이! ❤ -${dmg}`, 1);
+  if (big && mode === 'rudolph') {   // 큰 눈덩이 = 동상
+    frostT = FROST_TIME; dashT = 0;
+    burst(R.x, 1.6 + R.jy, R.z, [0x6fd0ff, 0xe1f5fe, 0xffffff], 22, 4);
+    showMsg(`🥶 동상에 걸려 느려졌어요! 🥕 당근을 먹어야 풀려요! 체력 -${dmg * 20}%`, 1.6);
+  } else if (dmg > 1) showMsg(`큰 눈덩이! 체력 -${dmg * 20}%`, 1);
   burst(R.x, 1.5, R.z, [0xffffff, 0xcfe3ff], 18);
   beep(160, 0.25, 'sawtooth', 0.06);
   $('flash').style.opacity = 1; setTimeout(() => $('flash').style.opacity = 0, 180);
@@ -931,6 +1147,13 @@ function moveDecor(dt) {
   snowGeo.attributes.position.needsUpdate = true;
 }
 function animRudolph(dt) {
+  if (napT > 0 && mode === 'rudolph') {   // 옆으로 누워서 쿨쿨
+    R.legs.forEach(l => l.rotation.z *= 0.9);
+    R.g.position.set(R.x, 0.75, R.z);
+    R.g.rotation.z += (1.45 - R.g.rotation.z) * Math.min(1, dt * 6);
+    R.g.visible = true;
+    return;
+  }
   const inKid = mode === 'kid' && state !== 'title';
   const air = R.jy > 0, running = (inKid ? R.spd > 0.5 : speed > 0.5) && !air;
   R.run += dt * (running ? 13 : 0);
@@ -963,29 +1186,56 @@ function update(dt) {
   // 속도 (산타 앞에서는 천천히 멈춤)
   const lv = Math.min(1, dist / GOAL);
   const flying = !!santa && santa.phase === 'fly';
-  const ctrl = !santa || santa.phase === 'arrive' || santa.phase === 'wait' || santa.phase === 'battle';   // 내가 조종할 수 있는 때
+  const ctrl = napT <= 0 && (!santa || santa.phase === 'arrive' || santa.phase === 'wait' || santa.phase === 'battle');   // 내가 조종할 수 있는 때 (낮잠 중엔 못 움직임)
   speed = BASE_SPEED + lv * 4;
   if (santa) {
     if (santa.phase === 'arrive') speed *= Math.max(0.15, Math.min(1, (-5 - santa.g.position.z) / 18));
     else if (santa.phase !== 'battle' && !flying) speed = 0;
   }
-  // 대쉬: Shift (상점에서 사야 써요)
+  // 낮잠: 3초 동안 길에 누워 쉬고 다시 출발
+  if (napT > 0) {
+    speed = 0; dashT = 0;
+    napT -= dt;
+    $('msg').textContent = `💤 너무 피곤해서 길에 누웠어요... ${Math.max(1, Math.ceil(napT))}`; $('msg').style.opacity = 1; msgTimer = 0.3;
+    if (napT <= 0) { tiredHouses = 0; showMsg('푹 쉬었다! 다시 출발! 🦌', 1.4); melody([523, 659, 784], 90); }
+  }
+  // 🥶 동상: 느려지고 파랗게 (피버가 되면 녹아요)
+  if (frostT > 0) {   // 당근을 먹을 때까지 계속 얼어 있음
+    if (!santa) speed *= FROST_SLOW;
+    if (Math.random() < 0.35) burst(R.x + rand(-0.8, 0.8), rand(0.8, 2.4) + R.jy, R.z + rand(-0.6, 0.8), [0xb3e5fc, 0xffffff], 1, 0.8);
+  }
+  setFrostLook(frostT > 0 ? 1 : 0);
+  // 대쉬: Q (상점에서 사야 써요)
   dashCd -= dt;
-  if (dashT > 0) {
+  if (starT > 0) {   // CHRISTMAS 피버 뒤 무적: 루돌프 둘레에 무지개 반짝이
+    starT -= dt;
+    const a = time * 8;
+    burst(R.x + Math.cos(a) * 1.3, 1.4 + R.jy + Math.sin(a * 0.7) * 0.6, R.z + Math.sin(a) * 1.3, [RAINBOW[Math.floor(Math.random() * RAINBOW.length)]], 1, 0.6);
+    if (starT <= 0) showMsg('무적 끝!', 0.8);
+  }
+  if (feverT > 0) {   // 🌈 피버 타임
+    feverT -= dt;
+    if (!santa) speed *= FEVER_SPEED;
+    for (let i = 0; i < 2; i++) burst(R.x + rand(-0.6, 0.6), rand(0.5, 2.2), R.z + 1.3, [RAINBOW[Math.floor(Math.random() * RAINBOW.length)]], 1, 2);
+    if (feverT <= 0) {
+      if (feverWord === 'CHRISTMAS') { starT = STAR_TIME; showMsg('🎄 CHRISTMAS 보너스! 3초 동안 계속 무적!', 1.6); melody([784, 988, 1175, 1568], 60); }
+      else showMsg('피버 타임 끝! 다음 단어를 모아 봐요 🌈', 1.4);
+    }
+  } else if (dashT > 0) {
     dashT -= dt;
     if (!santa) speed *= 1.9;
     if (Math.random() < 0.6) burst(R.x + rand(-0.5, 0.5), rand(0.6, 2), R.z + 1.2, [0xb3e5fc, 0xffffff], 1, 1.5);
-  } else if (SAVE.upg.dash && ctrl && held('ShiftLeft', 'ShiftRight') && dashCd <= 0) {
+  } else if (SAVE.upg.dash && ctrl && feverT <= 0 && held('KeyQ') && dashCd <= 0) {
     dashT = DASH_TIME; dashCd = DASH_CD[SAVE.upg.dash] + DASH_TIME;
-    melody([523, 784, 1047], 45); showMsg('💨 대쉬! 잠깐 동안 무적!', 1);
+    melody([523, 784, 1047], 45); showMsg('💨 대쉬!', 0.8);
   }
-  const fov = dashT > 0 ? 72 : 60;
+  const fov = feverT > 0 ? 84 : dashT > 0 ? 72 : 60;
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 8); camera.updateProjectionMatrix(); }
   if (!boss && !santa) dist += speed * dt;
 
   // 루돌프 좌우 이동
   const dir = !ctrl ? 0 : (held('ArrowRight', 'KeyD') ? 1 : 0) - (held('ArrowLeft', 'KeyA') ? 1 : 0);
-  R.vx += (dir * 11 - R.vx) * Math.min(1, dt * 10);
+  R.vx += (dir * (frostT > 0 ? 6.5 : 11) - R.vx) * Math.min(1, dt * 10);
   R.x = Math.max(-ROAD, Math.min(ROAD, R.x + R.vx * dt));
   if (R.inv > 0) R.inv -= dt;
   moveDecor(dt); animRudolph(dt);
@@ -1036,7 +1286,7 @@ function update(dt) {
     if ((nextHouse -= speed * dt) <= 0) { houses.push(makeHouse(Math.random() < 0.5 ? -1 : 1, -115)); nextHouse = rand(18, 34) * (flying ? 0.6 : 1); }
   }
   if (!santa) {
-    if (!boss && (nextBall -= dt) <= 0) {
+    if (!boss && napT <= 0 && (nextBall -= dt) <= 0) {
       // 절반쯤은 루돌프가 있는 곳(벽 옆이라도)을 노리고 굴러옴
       const big = Math.random() < 0.18, x0 = rand(-ROAD - 0.6, ROAD + 0.6);
       const vz = big ? rand(5, 9) : rand(10, 16) + lv * 6;
@@ -1051,13 +1301,24 @@ function update(dt) {
 
   // 세상 움직이기
   const mv = speed * dt;
-  for (const h of houses) h.g.position.z += mv;
+  for (const h of houses) {
+    h.g.position.z += mv;
+    if (!h.passed && h.g.position.z > R.z) {
+      h.passed = true;
+      if (!santa && napT <= 0 && feverT <= 0 && ++tiredHouses >= tiredMax()) {
+        napT = NAP_TIME; R.inv = 0;
+        beep(200, 0.4, 'sine', 0.05);
+      } else if (!santa && tiredHouses === tiredMax() - 4) showMsg('😓 루돌프가 지쳐 가요... 🥕 당근을 먹어요!', 1.8);
+    }
+  }
   houses = houses.filter(h => { if (h.g.position.z > 20) { scene.remove(h.g); return false; } return true; });
   for (const c of carrots) {
     c.g.position.z += mv; c.g.rotation.y += dt * 2.5; c.g.position.y = 1.1 + Math.sin(time * 3 + c.g.position.x) * 0.25;
     if (Math.abs(c.g.position.x - R.x) < 1.2 && Math.abs(c.g.position.z) < 1.3) {
       c.dead = true; burst(c.g.position.x, 1.2, 0, [0xff9800, 0x66bb6a, 0xffffff], 16);
-      if (lives < MAX_LIVES) { lives++; showMsg('당근 냠냠! ❤ 회복!'); } else { score += 50; showMsg('당근 냠냠! 하트가 가득해서 +50'); }
+      tiredHouses = 0;
+      if (frostT > 0) { frostT = 0; burst(R.x, 1.6, R.z, [0xffb74d, 0xffffff], 14, 3); showMsg('🥕 당근으로 동상이 다 녹았어요! 🦌', 1.4); }   // 동상은 당근으로만 풀려요
+      if (lives < MAX_LIVES) { lives = Math.min(MAX_LIVES, lives + CARROT_HEAL); showMsg('당근 냠냠! 체력 +8% · 피로 싹! 🥕', 1.4); } else { score += 50; showMsg('당근 냠냠! 피로 싹! 체력이 가득해서 +50', 1.4); }
       melody([659, 880], 80);
     }
     if (c.g.position.z > 15) c.dead = true;
@@ -1140,6 +1401,7 @@ function update(dt) {
   }
 
   updateArmy(dt, mv);
+  updateLetters(dt, mv);
   updateProjectiles(dt, mv);
 }
 
@@ -1205,7 +1467,7 @@ function updateProjectiles(dt, mv) {
     } else if (b.roll) b.s.rotation.x -= (b.vz + (b.world ? speed : 0)) * dt / b.r;
     else { b.s.rotation.x += b.spin * dt; b.s.rotation.y += b.spin * 0.7 * dt; }
     const p = b.s.position;
-    if (!b.dead && Math.hypot(p.x - R.x, p.y - 1.2 - R.jy, p.z - R.z) < b.r + 0.75) { b.dead = true; hitRudolph(b.big && mode === 'rudolph' ? BIG_DMG - SAVE.upg.reduce : 1); }
+    if (!b.dead && Math.hypot(p.x - R.x, p.y - 1.2 - R.jy, p.z - R.z) < b.r + 0.75) { b.dead = true; hitRudolph(b.big && mode === 'rudolph' ? BIG_DMG - SAVE.upg.reduce : 1, b.big); }
     if (p.z > 14 || p.z < -130) b.dead = true;
   }
 
@@ -1277,10 +1539,10 @@ function updateHelpCookies(dt, mv) {
       if (helpCookieBits >= HELP_HEAL_NEED) {
         helpCookieBits = 0; lives = Math.min(MAX_LIVES, lives + 1);
         melody([659, 880, 1047], 80);
-        showMsg(`쿠키 ${HELP_HEAL_NEED}개 모았다! ❤+1  +${COOKIE_SCORE}`, 1.6);
+        showMsg(`쿠키 ${HELP_HEAL_NEED}개 모았다! 체력 +20%  +${COOKIE_SCORE}`, 1.6);
       } else {
         melody([659, 880], 70);
-        showMsg(`쿠키 냠냠! (${helpCookieBits}/${HELP_HEAL_NEED}) 3개 모으면 ❤+1  +${COOKIE_SCORE}`, 1.4);
+        showMsg(`쿠키 냠냠! (${helpCookieBits}/${HELP_HEAL_NEED}) 3개 모으면 체력 +20%  +${COOKIE_SCORE}`, 1.4);
       }
     } else burst(p.x, Math.max(0.3, p.y), p.z, [0xc68642], 6, 2);
   }
@@ -1323,10 +1585,10 @@ function updateKids(dt, canThrow) {
 }
 
 function winGame() {
-  state = 'win'; score += lives * 500;
+  state = 'win'; score += Math.round(lives * 500);
   burst(0, 3, -5, [0xffd54f, 0xff5252, 0x69f0ae, 0xffffff], 80, 8);
   melody([523, 659, 784, 1047, 784, 1047], 140);
-  endHead = `<h1 style="color:#ffd54f">🎄 메리 크리스마스! 🎄</h1><p>악마 산타를 물리치고, 산타와 함께 하늘을 날며 선물을 배달했어요!</p><p>최종 점수 ${score} · 배달한 선물 ${delivered}개</p><p>남은 하트 보너스 +${lives * 500} · 난이도 ${D.name}</p>`;
+  endHead = `<h1 style="color:#ffd54f">🎄 메리 크리스마스! 🎄</h1><p>악마 산타를 물리치고, 산타와 함께 하늘을 날며 선물을 배달했어요!</p><p>최종 점수 ${score} · 배달한 선물 ${delivered}개</p><p>남은 체력 보너스 +${Math.round(lives * 500)} · 난이도 ${D.name}</p>`;
   showEnd();
 }
 
@@ -1441,7 +1703,7 @@ function updateKidMode(dt) {
         lives = Math.min(MAX_LIVES, lives + 1); score += COOKIE_SCORE; K.cookies++; R.wait = 0.8; R.spd = 0;
         burst(R.x, 2, R.z, [0xff4081, 0xc68642, 0xffffff], 18);
         melody([659, 880, 1047], 80);
-        showMsg(`루돌프가 쿠키를 먹었어요! ❤+1  +${COOKIE_SCORE}`, 1.4);
+        showMsg(`루돌프가 쿠키를 먹었어요! 체력 +20%  +${COOKIE_SCORE}`, 1.4);
       } else {
         lives--; score += KID_HIT_SCORE; K.hits++; R.inv = 0.5;
         burst(p.x, p.y, p.z, [0xffffff, 0xcfe3ff], 14);
@@ -1504,14 +1766,33 @@ function endKid(timeUp) {
 // ================= 화면 정보 =================
 function updateHUD() {
   const kid = mode === 'kid';
-  $('hearts').innerHTML = (kid ? '🦌 ' : '') + '❤'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, MAX_LIVES - lives)) + (!kid && shields > 0 ? `<span class="sh">🛡×${shields}</span>` : '');
+  const hpNow = Math.max(0, lives);
+  hpShow += (hpNow - hpShow) * (hpNow < hpShow ? 0.12 : 0.2);   // 체력바가 점점 줄어듦
+  hpGhost = hpNow > hpGhost ? hpShow : hpGhost + (hpShow - hpGhost) * 0.035;   // 줄어든 만큼 노란 자국이 천천히 따라옴
+  const hpPct = hpShow / MAX_LIVES * 100;
+  $('hpLbl').textContent = kid ? '🦌 루돌프 체력' : '체력';
+  $('hpFill').style.width = hpPct + '%';
+  $('hpGhost').style.width = (hpGhost / MAX_LIVES * 100) + '%';
+  $('hpFill').style.background = hpPct > 50 ? '#66bb6a' : hpPct > 25 ? '#ffa726' : '#ef5350';
+  $('hpTxt').textContent = Math.round(hpNow / MAX_LIVES * 100) + '%';
+  $('shTxt').textContent = (!kid && shields > 0 ? `🛡×${shields} ` : '') + (!kid && frostT > 0 ? '🥶 동상 (🥕 필요)' : '');
+  $('rowTired').style.display = kid ? 'none' : '';
+  $('rowWord').style.display = kid ? 'none' : '';
+  const wHtml = feverT > 0 ? `<span class="fever">피버 타임! ${feverT.toFixed(1)}초</span>`
+    : starT > 0 ? `<span class="fever">🎄 무적 ${starT.toFixed(1)}초</span>`
+    : word.map((ch, i) => wordGot[i] ? (wordColor[i] === 'rainbow' ? `<b class="got"><i class="rb">${ch}</i></b>` : `<b class="got" style="color:#${wordColor[i].toString(16).padStart(6, '0')}">${ch}</b>`) : `<b>${ch}</b>`).join('');
+  if ($('wordBox').innerHTML !== wHtml) $('wordBox').innerHTML = wHtml;
+  const tr = Math.min(1, tiredHouses / tiredMax());
+  $('tiredFill').style.width = (napT > 0 ? 100 : tr * 100) + '%';
+  $('tiredFill').style.background = napT > 0 ? '#9575cd' : tr < 0.5 ? '#81d4fa' : tr < 0.8 ? '#ffb74d' : '#ef5350';
+  $('tiredTxt').textContent = napT > 0 ? '💤 쉬는 중' : `${tiredHouses}/${tiredMax()}집`;
   $('rowCoin').style.display = kid ? 'none' : '';
   $('rowDash').style.display = !kid && SAVE.upg.dash ? '' : 'none';
   if (SAVE.upg.dash) {
     const dr = dashT > 0 ? dashT / DASH_TIME : Math.max(0, Math.min(1, 1 - dashCd / DASH_CD[SAVE.upg.dash]));
     $('dashFill').style.width = dr * 100 + '%';
     $('dashFill').style.background = dashT > 0 ? '#4fc3f7' : dr >= 1 ? '#69f0ae' : '#ffb74d';
-    $('dashTxt').textContent = dashT > 0 ? '💨 대쉬 중!' : dr >= 1 ? '준비! (Shift)' : '충전 중';
+    $('dashTxt').textContent = dashT > 0 ? '💨 대쉬 중!' : dr >= 1 ? '준비! (Q)' : '충전 중';
   }
   $('coins').textContent = SAVE.coins;
   shieldBall.visible = !kid && shields > 0 && state === 'play';
@@ -1533,6 +1814,10 @@ function updateHUD() {
   $('progGinger').style.left = (BOSS_AT.ginger / GOAL * 100) + '%'; $('progGinger').textContent = bossesDone.ginger ? '✔' : '🍪';
   $('bossBox').style.display = boss ? 'block' : 'none';
   if (boss) { $('bossName').textContent = BOSS_NAME[boss.type]; $('bossFill').style.width = (boss.hp / boss.max * 100) + '%'; }
+  const cross = mode === 'rudolph' && state === 'play' && !paused;
+  $('cross').style.display = cross ? 'block' : 'none';
+  renderer.domElement.style.cursor = cross ? 'none' : '';
+  if (!cross && document.pointerLockElement) document.exitPointerLock();
   $('hud').style.visibility = state === 'title' ? 'hidden' : 'visible';
 }
 
@@ -1541,8 +1826,8 @@ let last = 0;
 function loop(now) {
   const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
   last = now;
-  update(dt);
-  const sh = shake > 0 ? shake * 0.6 : 0;
+  if (!paused) update(dt);
+  const sh = shake > 0 && !paused ? shake * 0.6 : 0;
   if (mode === 'kid' && state !== 'title') {   // 길가 아이 어깨 뒤에서 길을 보는 카메라
     camera.position.set(KID_X - 6 + rand(-sh, sh), 6 + rand(-sh, sh), 8);
     camera.lookAt(0, 2, -12);
